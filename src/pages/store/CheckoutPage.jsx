@@ -1,22 +1,21 @@
-import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import Icon from '../../components/ui/Icon';
 import Checkbox from '../../components/ui/Checkbox';
+import EmptyState from '../../components/ui/EmptyState';
+import Skeleton from '../../components/ui/Skeleton';
 import OrderSummary from '../../components/ecommerce/OrderSummary';
 import CouponForm from '../../components/ecommerce/CouponForm';
-import { getRetailPoints, placeOrder } from '../../services/apiStubs';
-import { computeTotals } from '../../services/pricing';
-import { settings } from '../../data/mockSettings';
+import AddressForm from '../../components/ecommerce/AddressForm';
+import { redirectToPayFast, shopApi } from '../../services/shopApi';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { cx, formatRand } from '../../utils/format';
-
-const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'];
+import { cx, formatRand, plural } from '../../utils/format';
 
 /** Numbered checkout section heading. */
 function Step({ n, title, children, done }) {
@@ -34,41 +33,78 @@ function Step({ n, title, children, done }) {
 }
 
 /**
- * Checkout (Stitch "Checkout"): contact details, delivery or Retail Point
- * collection, payment via PayFast redirect, Terms acceptance and cooling-off notice.
+ * Checkout: delivery address or Retail Point, order summary from the server, Terms and
+ * cooling-off notice, then the PayFast redirect. The server prices the order again when it is placed.
  * One checkout creates one master order split into vendor sub-orders.
  */
 export default function CheckoutPage() {
   usePageTitle('Checkout');
-  const navigate = useNavigate();
   const { toast } = useToast();
-  const { user } = useAuth();
-  const { lines, coupon, method, setMethod, clear } = useCart();
-  const { data: points } = useAsync(() => getRetailPoints(), []);
+  const { user, ready } = useAuth();
+  const cart = useCart();
+  const { method, setMethod, couponCode, totals: cartTotals, loading: cartLoading, isCustomer, refresh } = cart;
 
-  const defaultAddress = user?.addresses?.find((a) => a.isDefault);
-  const [contact, setContact] = useState({ email: user?.email ?? '', mobile: user?.mobile ?? '' });
-  const [rpId, setRpId] = useState(user?.preferredRetailPointId ?? 'RP-04');
-  const [address, setAddress] = useState(defaultAddress ?? { recipient: '', line1: '', line2: '', suburb: '', city: '', province: 'Gauteng', postalCode: '', phone: '' });
-  const [useWallet, setUseWallet] = useState(false);
+  const { data: addressData, loading: addrLoading, error: addrError, reload: reloadAddresses } = useAsync(() => shopApi.addresses(), []);
+  const [rpQuery, setRpQuery] = useState('');
+  const { data: rpData, loading: rpLoading, error: rpError, reload: reloadRps } = useAsync(() => shopApi.retailPoints({ q: rpQuery.trim() || undefined }), [rpQuery]);
+
+  const [addressId, setAddressId] = useState(null);
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [retailPointId, setRetailPointId] = useState(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [simulateFailure, setSimulateFailure] = useState(false);
   const [errors, setErrors] = useState({});
   const [placing, setPlacing] = useState(false);
+  const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoting, setQuoting] = useState(false);
 
-  const walletCredit = useWallet ? user?.walletBalance ?? 0 : 0;
-  const totals = computeTotals(lines, { method, coupon, walletCredit });
+  const addresses = addressData?.items ?? [];
+  const retailPoints = rpData?.items ?? [];
 
-  if (!totals.hydrated.length && !placing) return <Navigate to="/cart" replace />;
+  // Pre-select the default address once the list arrives.
+  useEffect(() => {
+    if (addressId || addresses.length === 0) return;
+    setAddressId((addresses.find((a) => a.isDefault) ?? addresses[0]).id);
+  }, [addresses, addressId]);
+
+  // Ask the server for the final totals whenever the choices change.
+  useEffect(() => {
+    if (!isCustomer || cartTotals.items.length === 0) return undefined;
+    let cancelled = false;
+    setQuoting(true);
+    shopApi
+      .quote({
+        deliveryMethod: method,
+        addressId: method === 'HOME_DELIVERY' ? addressId ?? undefined : undefined,
+        retailPointId: method === 'RETAIL_POINT' ? retailPointId ?? undefined : undefined,
+        couponCode: couponCode ?? undefined,
+      })
+      .then((q) => { if (!cancelled) { setQuote(q); setQuoteError(''); } })
+      .catch((err) => { if (!cancelled) setQuoteError(err.message); })
+      .finally(() => { if (!cancelled) setQuoting(false); });
+    return () => { cancelled = true; };
+  }, [isCustomer, method, addressId, retailPointId, couponCode, cartTotals.items.length, cartTotals.subtotal]);
+
+  if (ready && !user) return <Navigate to="/login" replace state={{ from: '/checkout' }} />;
+  if (ready && !isCustomer) return <Navigate to="/cart" replace />;
+  if (cartLoading && cartTotals.items.length === 0) {
+    return <main className="flex-1 max-w-7xl w-full mx-auto px-lg sm:px-xl py-2xl space-y-lg" aria-busy="true"><Skeleton className="h-10 w-48" /><Skeleton className="h-64 w-full" /></main>;
+  }
+  if (!placing && cartTotals.items.length === 0) {
+    return (
+      <main className="flex-1 max-w-7xl w-full mx-auto px-lg sm:px-xl py-2xl">
+        <EmptyState icon="shopping_bag" title="Your cart is empty" action={<Button to="/shop">Start shopping</Button>}>Add something to your cart before you check out.</EmptyState>
+      </main>
+    );
+  }
+
+  const totals = { ...(quote ?? cartTotals), itemCount: cartTotals.itemCount };
+  const rpOk = totals.deliveryOptions.retailPoint.available;
 
   const validate = () => {
     const e = {};
-    if (!/^\S+@\S+\.\S+$/.test(contact.email)) e.email = 'Enter a valid email address.';
-    if (!/^(\+27|0)[6-8]\d{8}$/.test(contact.mobile.replace(/\s/g, ''))) e.mobile = 'Enter a South African mobile number, e.g. 082 555 0148.';
-    if (totals.method === 'home') {
-      ['recipient', 'line1', 'suburb', 'city'].forEach((k) => { if (!address[k]?.trim()) e[k] = 'Required.'; });
-      if (!/^\d{4}$/.test(address.postalCode ?? '')) e.postalCode = 'Use a 4-digit postal code.';
-    }
+    if (method === 'HOME_DELIVERY' && !addressId) e.address = 'Choose or add a delivery address.';
+    if (method === 'RETAIL_POINT' && !retailPointId) e.retailPoint = 'Choose a Retail Point.';
     if (!acceptTerms) e.terms = 'Please accept the Terms and Conditions to continue.';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -78,23 +114,31 @@ export default function CheckoutPage() {
     ev.preventDefault();
     if (!validate()) {
       toast('Please check the highlighted fields.', { tone: 'error' });
-      document.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
     setPlacing(true);
     try {
-      // TODO: Replace with real API. The server creates the order and returns the PayFast
-      // redirect URL; payment is confirmed only by the server-side ITN check.
-      const order = await placeOrder({ lines, method: totals.method, retailPointId: rpId, address, coupon, walletCredit, contact, simulateFailure });
-      if (order.status !== 'Payment failed') clear();
-      navigate(`/payment/result?order=${order.id}&status=${order.status === 'Payment failed' ? 'failed' : 'success'}`, { replace: true, state: { order } });
+      const res = await shopApi.checkout({
+        deliveryMethod: method,
+        addressId: method === 'HOME_DELIVERY' ? addressId : undefined,
+        retailPointId: method === 'RETAIL_POINT' ? retailPointId : undefined,
+        couponCode: couponCode ?? undefined,
+        acceptTerms: true,
+      });
+      // The cart is emptied by the server only once the payment is confirmed. Go to PayFast now.
+      redirectToPayFast(res.redirect);
     } catch (err) {
-      toast(err.message, { tone: 'error' });
       setPlacing(false);
+      if (err.status === 409) {
+        setQuoteError(err.message);
+        refresh();
+      }
+      if (err.fields && Object.keys(err.fields).length) setErrors((e) => ({ ...e, ...err.fields }));
+      toast(err.message, { tone: 'error' });
     }
   };
 
-  const set = (setter, key) => (e) => setter((s) => ({ ...s, [key]: e.target.value }));
+  const blocked = quoting || !totals.canCheckout;
 
   return (
     <main className="flex-1 max-w-7xl w-full mx-auto px-lg sm:px-xl py-xl lg:py-2xl">
@@ -105,96 +149,111 @@ export default function CheckoutPage() {
 
       <form onSubmit={pay} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-xl lg:gap-2xl items-start">
         <div className="lg:col-span-7 space-y-lg">
-          <Step n={1} title="Contact details" done={Boolean(contact.email && contact.mobile)}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
-              <Field label="Email for order updates" type="email" autoComplete="email" value={contact.email} onChange={set(setContact, 'email')} error={errors.email} required />
-              <Field label="Mobile (SMS collection PIN)" type="tel" autoComplete="tel" inputMode="tel" value={contact.mobile} onChange={set(setContact, 'mobile')} error={errors.mobile} hint="We send your collection OTP by SMS." required />
-            </div>
-          </Step>
-
-          <Step n={2} title="Delivery or Retail Point collection">
+          <Step n={1} title="Delivery or Retail Point collection" done={method === 'HOME_DELIVERY' ? Boolean(addressId) : Boolean(retailPointId)}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-md mb-lg" role="radiogroup" aria-label="Fulfilment method">
               {[
-                { value: 'retail-point', icon: 'storefront', title: 'Retail Point collection', text: `Lower fee · ${settings.retailPointHoldDays}-day hold`, disabled: !totals.rpAllowed },
-                { value: 'home', icon: 'local_shipping', title: 'Home delivery', text: `Free over ${formatRand(settings.freeDeliveryThreshold)} · 2–4 working days` },
+                { value: 'RETAIL_POINT', icon: 'storefront', title: 'Retail Point collection', fee: totals.deliveryOptions.retailPoint.fee, text: 'Collect from a Martify Retail Point', disabled: !rpOk },
+                { value: 'HOME_DELIVERY', icon: 'local_shipping', title: 'Home delivery', fee: totals.deliveryOptions.homeDelivery.fee, text: 'Delivered to your address' },
               ].map((o) => (
-                <label key={o.value} className={cx('flex items-start gap-md rounded-md border p-lg cursor-pointer transition-colors duration-state-change', totals.method === o.value ? 'border-primary bg-muted' : 'border-border hover:border-primary', o.disabled && 'opacity-50 cursor-not-allowed')}>
-                  <input type="radio" name="method" value={o.value} checked={totals.method === o.value} disabled={o.disabled} onChange={() => setMethod(o.value)} className="mt-1 text-primary focus:ring-primary" />
+                <label key={o.value} className={cx('flex items-start gap-md rounded-md border p-lg cursor-pointer transition-colors duration-state-change', method === o.value ? 'border-primary bg-muted' : 'border-border hover:border-primary', o.disabled && 'opacity-50 cursor-not-allowed')}>
+                  <input type="radio" name="method" value={o.value} checked={method === o.value} disabled={o.disabled} onChange={() => setMethod(o.value)} className="mt-1 text-primary focus:ring-primary" />
                   <span>
                     <span className="flex items-center gap-xs font-body text-body-medium text-on-surface"><Icon name={o.icon} className="text-title-md text-primary" />{o.title}</span>
-                    <span className="block font-body text-body-sm text-logo-slate">{o.text}</span>
+                    <span className="block font-body text-body-sm text-logo-slate">{o.disabled ? `A parcel is over ${totals.deliveryOptions.retailPoint.maxParcelKg} kg` : `${o.text} · ${o.fee === 0 ? 'Free' : formatRand(o.fee)}`}</span>
                   </span>
                 </label>
               ))}
             </div>
 
-            {totals.method === 'retail-point' ? (
+            {method === 'RETAIL_POINT' ? (
               <div className="animate-fade-in space-y-sm">
-                <p className="font-navigation text-navigation text-on-surface">Choose your Retail Point</p>
-                <ul className="max-h-72 overflow-y-auto overscroll-contain divide-y divide-border rounded-md border border-border">
-                  {(points ?? []).map((p) => (
-                    <li key={p.id}>
-                      <label className={cx('flex items-start gap-md px-lg py-md cursor-pointer', rpId === p.id ? 'bg-muted' : 'hover:bg-muted/60')}>
-                        <input type="radio" name="rp" value={p.id} checked={rpId === p.id} onChange={() => setRpId(p.id)} className="mt-1 text-primary focus:ring-primary" />
-                        <span className="flex-1 min-w-0">
-                          <span className="flex items-center justify-between gap-md">
-                            <span className="font-body text-body-medium text-on-surface">{p.name}</span>
-                            <span className="font-label text-label text-logo-slate tabular-nums shrink-0">{p.distanceKm} km</span>
+                <Field label="Find a Retail Point" placeholder="Name, suburb, city or postal code" value={rpQuery} onChange={(e) => setRpQuery(e.target.value)} icon="search" />
+                {rpError ? (
+                  <EmptyState icon="cloud_off" title="We could not load Retail Points" action={<Button onClick={reloadRps}>Try again</Button>}>{rpError.message}</EmptyState>
+                ) : rpLoading && !rpData ? (
+                  <Skeleton className="h-40 w-full" />
+                ) : retailPoints.length === 0 ? (
+                  <EmptyState icon="storefront" title="No Retail Points found">Try another name or area.</EmptyState>
+                ) : (
+                  <ul className="max-h-72 overflow-y-auto overscroll-contain divide-y divide-border rounded-md border border-border">
+                    {retailPoints.map((p) => (
+                      <li key={p.id}>
+                        <label className={cx('flex items-start gap-md px-lg py-md cursor-pointer', retailPointId === p.id ? 'bg-muted' : 'hover:bg-muted/60')}>
+                          <input type="radio" name="rp" value={p.id} checked={retailPointId === p.id} onChange={() => setRetailPointId(p.id)} className="mt-1 text-primary focus:ring-primary" />
+                          <span className="flex-1 min-w-0">
+                            <span className="block font-body text-body-medium text-on-surface">{p.name}</span>
+                            <span className="block font-body text-body-sm text-logo-slate">{p.address}, {p.suburb ? `${p.suburb}, ` : ''}{p.city}</span>
+                            {p.openingHours && <span className="block font-label text-label text-primary mt-xs">{p.openingHours}</span>}
                           </span>
-                          <span className="block font-body text-body-sm text-logo-slate">{p.address}</span>
-                          <span className="block font-label text-label text-primary mt-xs">{p.readyIn} · {p.hours}</span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-                <p className="font-label text-label text-logo-slate">You&apos;ll get an SMS with a one-time PIN when your parcel is ready. Show it at the counter to collect.</p>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {errors.retailPoint && <p role="alert" className="font-label text-label text-error">{errors.retailPoint}</p>}
+                <p className="font-label text-label text-logo-slate">You will get a message when your parcel is ready to collect.</p>
               </div>
             ) : (
-              <div className="animate-fade-in grid grid-cols-1 sm:grid-cols-2 gap-lg">
-                <Field className="sm:col-span-2" label="Recipient name" autoComplete="name" value={address.recipient} onChange={set(setAddress, 'recipient')} error={errors.recipient} required />
-                <Field className="sm:col-span-2" label="Street address" autoComplete="address-line1" value={address.line1} onChange={set(setAddress, 'line1')} error={errors.line1} required />
-                <Field className="sm:col-span-2" label="Complex, unit or building (optional)" autoComplete="address-line2" value={address.line2} onChange={set(setAddress, 'line2')} />
-                <Field label="Suburb" value={address.suburb} onChange={set(setAddress, 'suburb')} error={errors.suburb} required />
-                <Field label="City or town" autoComplete="address-level2" value={address.city} onChange={set(setAddress, 'city')} error={errors.city} required />
-                <Field as="select" label="Province" value={address.province} onChange={set(setAddress, 'province')}>
-                  {PROVINCES.map((p) => <option key={p}>{p}</option>)}
-                </Field>
-                <Field label="Postal code" inputMode="numeric" autoComplete="postal-code" maxLength={4} value={address.postalCode} onChange={set(setAddress, 'postalCode')} error={errors.postalCode} required />
+              <div className="animate-fade-in space-y-md">
+                {addrError ? (
+                  <EmptyState icon="cloud_off" title="We could not load your addresses" action={<Button onClick={reloadAddresses}>Try again</Button>}>{addrError.message}</EmptyState>
+                ) : addrLoading && !addressData ? (
+                  <Skeleton className="h-28 w-full" />
+                ) : (
+                  <>
+                    {addresses.length === 0 && !addingAddress && <EmptyState icon="home" title="No saved addresses yet">Add the address we should deliver to.</EmptyState>}
+                    <ul className="space-y-sm">
+                      {addresses.map((a) => (
+                        <li key={a.id}>
+                          <label className={cx('flex items-start gap-md rounded-md border p-md cursor-pointer', addressId === a.id ? 'border-primary bg-muted' : 'border-border hover:border-primary')}>
+                            <input type="radio" name="address" value={a.id} checked={addressId === a.id} onChange={() => setAddressId(a.id)} className="mt-1 text-primary focus:ring-primary" />
+                            <span className="font-body text-body-sm text-on-surface">
+                              <span className="block font-body text-body-medium">{a.label}{a.isDefault && <span className="ml-sm font-label text-label text-primary">Default</span>}</span>
+                              {a.recipient} · {a.phone}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.suburb ? `${a.suburb}, ` : ''}{a.city}, {a.province} {a.postalCode}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    {addingAddress ? (
+                      <div className="rounded-md border border-border p-lg">
+                        <h3 className="font-title text-body-medium text-on-surface mb-md">New delivery address</h3>
+                        <AddressForm
+                          defaultRecipient={user ? `${user.firstName} ${user.lastName}` : ''}
+                          defaultPhone={user?.mobile ?? ''}
+                          onCancel={() => setAddingAddress(false)}
+                          onSaved={(a) => { setAddingAddress(false); setAddressId(a.id); reloadAddresses(); toast('Address added.'); }}
+                        />
+                      </div>
+                    ) : (
+                      <Button variant="secondary" icon="add" onClick={() => setAddingAddress(true)}>Add a new address</Button>
+                    )}
+                  </>
+                )}
+                {errors.address && <p role="alert" className="font-label text-label text-error">{errors.address}</p>}
               </div>
             )}
           </Step>
 
-          <Step n={3} title="Payment">
+          <Step n={2} title="Payment and Terms">
             <div className="flex items-start gap-md rounded-md border border-primary bg-muted p-lg mb-lg">
               <Icon name="lock" className="text-title-md text-primary mt-[2px]" />
               <div>
                 <p className="font-body text-body-medium text-on-surface">Pay securely with PayFast</p>
-                <p className="font-body text-body-sm text-logo-slate">You&apos;ll be redirected to PayFast to pay by card, Instant EFT or Capitec Pay. Martify never sees your card details.</p>
+                <p className="font-body text-body-sm text-logo-slate">You will be sent to PayFast to pay by card, Instant EFT or Capitec Pay. Martify never sees your card details. Your stock is held for {totals.holdMinutes ?? 30} minutes while you pay.</p>
               </div>
             </div>
-            {user?.walletBalance > 0 && (
-              <Checkbox
-                label={`Use my Martify Wallet credit (${formatRand(user.walletBalance)} available)`}
-                description="Wallet credit is used first; PayFast covers the rest."
-                checked={useWallet}
-                onChange={(e) => setUseWallet(e.target.checked)}
-              />
-            )}
-            <div className="mt-md pt-md border-t border-border space-y-sm">
+            <div className="space-y-sm">
               <Checkbox
                 label={<>I accept the <Link to="/terms" target="_blank" className="text-primary underline">Terms and Conditions</Link> and <Link to="/returns-policy" target="_blank" className="text-primary underline">Returns Policy</Link>.</>}
                 checked={acceptTerms}
                 onChange={(e) => setAcceptTerms(e.target.checked)}
-                aria-invalid={errors.terms ? 'true' : undefined}
+                aria-invalid={errors.terms || errors.acceptTerms ? 'true' : undefined}
               />
-              {errors.terms && <p className="font-label text-label text-error">{errors.terms}</p>}
+              {(errors.terms || errors.acceptTerms) && <p role="alert" className="font-label text-label text-error">{errors.terms ?? errors.acceptTerms}</p>}
               <p className="font-label text-label text-logo-slate">
-                Cooling-off: you may cancel or return change-of-mind purchases within {settings.changeOfMindReturnDays} days of delivery (Consumer Protection Act and ECTA).
+                Cooling-off: you may cancel or return change-of-mind purchases within {totals.coolingOffDays ?? 7} days of delivery (Consumer Protection Act and ECTA).
               </p>
-              {import.meta.env.DEV && (
-                <Checkbox label="Demo: simulate a failed PayFast payment" description="Only visible in development." checked={simulateFailure} onChange={(e) => setSimulateFailure(e.target.checked)} />
-              )}
             </div>
           </Step>
         </div>
@@ -202,23 +261,27 @@ export default function CheckoutPage() {
         <aside className="lg:col-span-5 lg:sticky lg:top-[148px] bg-surface border border-border rounded-md p-lg sm:p-xl space-y-lg" aria-label="Order summary">
           <h2 className="font-title text-title-md text-on-surface">Order Summary</h2>
           <ul className="divide-y divide-border">
-            {totals.hydrated.map((l) => (
+            {totals.items.map((l) => (
               <li key={l.key} className="flex items-center gap-md py-sm">
-                <img src={l.product.images[0]} alt="" className="w-14 h-14 rounded object-cover bg-muted shrink-0" />
+                <img src={l.image} alt="" className="w-14 h-14 rounded object-cover bg-muted shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="font-body text-body-sm text-on-surface truncate">{l.product.name}</p>
-                  <p className="font-label text-label text-logo-slate">Qty {l.qty}{l.variant && ` · ${l.variant}`}</p>
+                  <p className="font-body text-body-sm text-on-surface truncate">{l.name}</p>
+                  <p className="font-label text-label text-logo-slate">Qty {l.quantity} · {l.vendorName}</p>
+                  {l.problem && <p role="alert" className="font-label text-label text-error">{l.problem}</p>}
                 </div>
-                <span className="font-body text-body-sm tabular-nums">{formatRand(l.product.price * l.qty)}</span>
+                <span className="font-body text-body-sm tabular-nums">{formatRand(l.lineSubtotal)}</span>
               </li>
             ))}
           </ul>
+          {totals.parcels?.length > 1 && <p className="font-label text-label text-logo-slate">{plural(totals.parcels.length, 'parcel')}: one payment, a tracking number for each.</p>}
           <CouponForm />
           <OrderSummary totals={totals} />
-          <Button type="submit" block size="lg" icon="lock" loading={placing}>
-            {placing ? 'Redirecting to PayFast…' : `Pay ${formatRand(totals.total)}`}
+          {quoteError && <p role="alert" className="font-label text-label text-error">{quoteError}</p>}
+          {totals.problems?.filter((p) => !p.productId).map((p) => <p key={p.message} role="alert" className="font-label text-label text-error">{p.message}</p>)}
+          <Button type="submit" block size="lg" icon="lock" loading={placing} disabled={blocked && !placing}>
+            {placing ? 'Taking you to PayFast…' : `Pay ${formatRand(totals.total)}`}
           </Button>
-          <p className="text-center font-label text-label text-logo-slate">Encrypted payment · Covered by the Martify Buyer Guarantee</p>
+          <p className="text-center font-label text-label text-logo-slate">Encrypted payment · Prices include VAT where the vendor is VAT registered</p>
         </aside>
       </form>
     </main>

@@ -25,6 +25,8 @@ function applySettings(s) {
     walletTopUpEnabled: pick('wallet.top_up_enabled', settings.walletTopUpEnabled),
     walletMaxBalance: pick('wallet.max_balance', settings.walletMaxBalance),
     deliveryBands: (pick('delivery.weight_bands', null) ?? settings.deliveryBands).map((b) => ({ ...b, maxKg: b.maxKg ?? Infinity })),
+    supportCategories: pick('support.ticket_categories', undefined),
+    coolingOffDays: pick('checkout.cooling_off_days', 7),
     banners: pick('website.banners', []),
     homepage: pick('website.homepage', {}),
     commissionRates: pick('commission.category_rates', {}),

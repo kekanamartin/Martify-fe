@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import ProductGrid from './ProductGrid';
 import FilterPanel from './FilterPanel';
@@ -22,8 +22,9 @@ const PAGE_SIZE = 12;
  * @param {Object} [props.fixed] Filters the page fixes (category, collection, vendor...)
  * @param {boolean} [props.showFilters=true] Show the filter sidebar
  * @param {React.ReactNode} [props.toolbarStart] Extra content left of the sort control
+ * @param {Function} [props.onData] Called with each loaded result page (used by Search for related categories)
  */
-export default function CatalogView({ fixed, showFilters = true, toolbarStart, emptyTitle = 'No products match these filters', cols }) {
+export default function CatalogView({ fixed, showFilters = true, toolbarStart, emptyTitle = 'No products match these filters', cols, onData }) {
   const { filters, update, clear } = useCatalogFilters(fixed);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { q, category, subcategory, collection, vendor, minPrice, maxPrice, minRating, retailPointOnly, onSale, sort, page } = filters;
@@ -32,6 +33,10 @@ export default function CatalogView({ fixed, showFilters = true, toolbarStart, e
     () => getProducts({ q, category, subcategory, collection, vendor, minPrice, maxPrice, minRating, retailPointOnly, onSale, sort, page, pageSize: PAGE_SIZE }),
     [q, category, subcategory, collection, vendor, minPrice, maxPrice, minRating, retailPointOnly, onSale, sort, page],
   );
+
+  useEffect(() => {
+    if (!loading && onData) onData(data ?? null);
+  }, [data, loading, onData]);
 
   // Live product counts per category (from GET /categories).
   const counts = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.productCount ?? 0])), []);
@@ -130,4 +135,5 @@ CatalogView.propTypes = {
   toolbarStart: PropTypes.node,
   emptyTitle: PropTypes.string,
   cols: PropTypes.oneOf([3, 4]),
+  onData: PropTypes.func,
 };

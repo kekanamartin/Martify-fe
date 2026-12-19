@@ -8,22 +8,11 @@
  * Swapping in the backend: keep these function names and signatures, replace the
  * body with `http.get(...)` / `http.post(...)`, and the pages keep working.
  */
-import { products, oneDayOnlyEndsAt } from '../data/mockProducts';
+import { products } from '../data/mockProducts';
 import { vendorById } from '../data/mockVendors';
 import { http } from './http';
 import { rememberProducts, rememberVendors } from './catalogueCache';
-import { retailPoints } from '../data/mockRetailPoints';
-import { mockOrders } from '../data/mockUser';
 import { settings } from '../data/mockSettings';
-import { checkCoupon, computeTotals, groupByVendor, hydrateLines } from './pricing';
-
-import { respond, fail } from './stubClient';
-
-// In-memory "database" for things the user creates during a session.
-const db = {
-  orders: [...mockOrders],
-  newsletter: new Set(),
-};
 
 // ------------------------------------------------------------------ catalogue
 // Live: these call the Martify API (backend/). Responses are also registered in the
@@ -95,15 +84,6 @@ export async function searchSuggestions(q) {
   return res;
 }
 
-/**
- * One Day Only promotions are built in Module 2 (promotions table). Until then this
- * shows discounted products, ending at midnight.
- */
-export async function getOneDayOnly() {
-  const res = await getProducts({ collection: 'one-day-only', pageSize: 24 });
-  return { endsAt: oneDayOnlyEndsAt(), items: res.items };
-}
-
 // --------------------------------------------------------------------- vendors
 
 /** GET /vendors?featured= (approved vendors only) */
@@ -125,97 +105,6 @@ export async function getHome() {
   rememberProducts([...h.featured, ...h.newArrivals, ...h.bestSellers, ...h.deals]);
   rememberVendors(h.vendors);
   return h;
-}
-
-// ---------------------------------------------------------------- logistics
-
-/** TODO: Replace with real API: GET /retail-points?near= */
-export function getRetailPoints(query = '') {
-  const q = query.trim().toLowerCase();
-  const list = retailPoints.filter((r) => !q || [r.name, r.area, r.city, r.address].join(' ').toLowerCase().includes(q));
-  return respond([...list].sort((a, b) => a.distanceKm - b.distanceKm));
-}
-
-/**
- * Public order tracking (no login). Needs the order number and the email or mobile used.
- * TODO: Replace with real API: POST /tracking { orderId, contact }
- */
-export function trackOrder(orderId, contact) {
-  const id = orderId.trim().toUpperCase().replace(/^#/, '');
-  const order = db.orders.find((o) => o.id === id || o.subOrders.some((s) => s.tracking === id || s.id === id));
-  if (!order || !contact.trim()) return fail('We could not find an order with those details. Check the order number and the email or mobile you used.', 404);
-  return respond(order);
-}
-
-// --------------------------------------------------------------- checkout
-
-/** TODO: Replace with real API: POST /cart/coupon */
-export function applyCoupon(code, lines) {
-  const result = checkCoupon(code, hydrateLines(lines));
-  return result.ok ? respond(result.coupon, 250) : fail(result.reason, 422, 250);
-}
-
-/**
- * Creates one master order split into vendor sub-orders, then "redirects" to PayFast.
- * In production the order is only marked paid after the server verifies the PayFast
- * ITN (signature, source IP, amount, status); the browser return is never trusted.
- * TODO: Replace with real API: POST /orders, then redirect to the PayFast URL it returns.
- *
- * @param {Object} payload
- * @param {import('./pricing').CartLine[]} payload.lines
- * @param {'home'|'retail-point'} payload.method
- * @param {string} [payload.retailPointId]
- * @param {Object} [payload.address]
- * @param {Object|null} [payload.coupon]
- * @param {number} [payload.walletCredit]
- * @param {{ email: string, mobile: string }} payload.contact
- * @param {boolean} [payload.simulateFailure] Lets the UI demo the failed-payment path.
- */
-export function placeOrder(payload) {
-  const totals = computeTotals(payload.lines, { method: payload.method, coupon: payload.coupon, walletCredit: payload.walletCredit });
-  if (!totals.hydrated.length) return fail('Your cart is empty.', 422);
-  const id = `MTF-${Math.floor(90000 + Math.random() * 9000)}`;
-  const now = new Date().toISOString();
-  const paid = !payload.simulateFailure;
-  const order = {
-    id,
-    placedAt: now,
-    status: paid ? 'Payment confirmed' : 'Payment failed',
-    fulfilment: totals.method,
-    retailPointId: totals.method === 'retail-point' ? payload.retailPointId : undefined,
-    address: totals.method === 'home' ? payload.address : undefined,
-    contact: payload.contact,
-    payment: { method: 'PayFast', reference: `PF-${Date.now().toString().slice(-7)}`, status: paid ? 'Payment confirmed' : 'Payment failed' },
-    totals: { subtotal: totals.subtotal, discount: totals.discount, delivery: totals.delivery, vat: totals.vat, wallet: totals.wallet, total: totals.total },
-    subOrders: groupByVendor(totals.hydrated).map((g, i) => ({
-      id: `${id}-${String.fromCharCode(65 + i)}`,
-      vendorId: g.vendor.id,
-      fulfilment: g.vendor.fulfilment,
-      tracking: `MTFGP${Math.floor(7000000 + Math.random() * 999999)}`,
-      status: paid ? (g.vendor.fulfilment === 'vendor' ? 'Awaiting vendor processing' : 'Payment confirmed') : 'Payment failed',
-      items: g.lines.map((l) => ({ productId: l.productId, name: l.product.name, variant: l.variant, qty: l.qty, price: l.product.price })),
-      history: [
-        { status: 'Pending payment', at: now },
-        { status: paid ? 'Payment confirmed' : 'Payment failed', at: now },
-      ],
-    })),
-    collectionOtp: String(Math.floor(100000 + Math.random() * 900000)),
-  };
-  db.orders.unshift(order);
-  return respond(order, 900);
-}
-
-// --------------------------------------------------------------- account
-
-/** TODO: Replace with real API: GET /me/orders */
-export function getMyOrders() {
-  return respond(db.orders);
-}
-
-/** TODO: Replace with real API: GET /me/orders/:id */
-export function getOrder(id) {
-  const order = db.orders.find((o) => o.id === id);
-  return order ? respond(order) : fail('Order not found', 404);
 }
 
 /** GET /auth/me */

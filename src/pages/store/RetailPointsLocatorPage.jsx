@@ -6,10 +6,10 @@ import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Skeleton from '../../components/ui/Skeleton';
 import EmptyState from '../../components/ui/EmptyState';
-import { getRetailPoints } from '../../services/apiStubs';
+import { shopApi } from '../../services/shopApi';
+import { navigateTo } from '../../services/navigator';
 import { settings } from '../../data/mockSettings';
 import { useCart } from '../../context/CartContext';
-import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { cx } from '../../utils/format';
 
@@ -18,17 +18,16 @@ export default function RetailPointsLocatorPage() {
   usePageTitle('Retail Points');
   const [query, setQuery] = useState('');
   const debounced = useDebounce(query, 250);
-  const { data, loading } = useAsync(() => getRetailPoints(debounced), [debounced]);
+  const { data: res, loading, error, reload } = useAsync(() => shopApi.retailPoints({ q: debounced.trim() || undefined }), [debounced]);
+  const data = res?.items;
   const [selectedId, setSelectedId] = useState(null);
   const { setMethod } = useCart();
-  const { user, setUser } = useAuth();
   const { toast } = useToast();
   const selected = data?.find((p) => p.id === selectedId) ?? data?.[0];
 
   const choose = (p) => {
-    setMethod('retail-point');
-    if (user) setUser({ ...user, preferredRetailPointId: p.id });
-    toast(`${p.name} is now your preferred Retail Point.`);
+    setMethod('RETAIL_POINT');
+    toast(`Retail Point collection selected. Choose ${p.name} at checkout.`, { action: { label: 'View cart', onClick: () => navigateTo('/cart') } });
   };
 
   return (
@@ -48,7 +47,8 @@ export default function RetailPointsLocatorPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl lg:gap-2xl items-start">
         <ul className="lg:col-span-5 flex flex-col gap-md" aria-label="Retail Points" aria-busy={loading}>
           {loading && !data ? [0, 1, 2].map((i) => <li key={i}><Skeleton className="h-32 w-full" /></li>) : null}
-          {data?.length === 0 && <li><EmptyState icon="wrong_location" title="No Retail Points match">Try a nearby suburb or city.</EmptyState></li>}
+          {error && <li><EmptyState icon="cloud_off" title="We could not load Retail Points" action={<Button onClick={reload}>Try again</Button>}>{error.message}</EmptyState></li>}
+          {!error && data?.length === 0 && <li><EmptyState icon="wrong_location" title={debounced.trim() ? 'No Retail Points match' : 'No Retail Points yet'}>{debounced.trim() ? 'Try a nearby suburb or city.' : 'Retail Points will appear here once they open.'}</EmptyState></li>}
           {data?.map((p, i) => {
             const active = selected?.id === p.id;
             return (
@@ -56,10 +56,10 @@ export default function RetailPointsLocatorPage() {
                 <button type="button" onClick={() => setSelectedId(p.id)} aria-pressed={active} className={cx('w-full text-left rounded-md p-lg sm:p-xl transition-colors duration-state-change', active ? 'border-2 border-primary bg-muted/40' : 'border border-border bg-surface hover:border-primary')}>
                   <span className="flex items-start justify-between gap-md mb-xs">
                     <span className="font-title text-title-md text-on-surface">{p.name}</span>
-                    <span className={cx('shrink-0 rounded-full px-sm py-xs font-label text-label tabular-nums', active ? 'bg-primary text-on-primary' : 'bg-muted text-on-muted')}>{p.distanceKm} km</span>
+                    <span className={cx('shrink-0 rounded-full px-sm py-xs font-label text-label', active ? 'bg-primary text-on-primary' : 'bg-muted text-on-muted')}>{p.provinceCode}</span>
                   </span>
-                  <span className="block font-body text-body-sm text-logo-slate mb-sm">{p.address}</span>
-                  <span className="block font-label text-label text-primary">{p.hours}</span>
+                  <span className="block font-body text-body-sm text-logo-slate mb-sm">{p.address}, {p.suburb ? `${p.suburb}, ` : ''}{p.city}</span>
+                  {p.openingHours && <span className="block font-label text-label text-primary">{p.openingHours}</span>}
                 </button>
               </li>
             );
@@ -75,22 +75,22 @@ export default function RetailPointsLocatorPage() {
             </div>
             <div className="p-lg sm:p-xl space-y-lg">
               <div>
-                <p className="font-label text-label text-logo-slate">{selected.id} · {selected.area}, {selected.city}</p>
+                <p className="font-label text-label text-logo-slate">{selected.code} · {selected.suburb ? `${selected.suburb}, ` : ''}{selected.city}, {selected.province}</p>
                 <h2 className="font-display text-hero-display-mobile sm:text-section-display text-on-surface">{selected.name}</h2>
-                <p className="font-body text-body-sm text-logo-slate">{selected.address}</p>
+                <p className="font-body text-body-sm text-logo-slate">{selected.address}, {selected.city} {selected.postalCode}</p>
               </div>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-md font-body text-body-sm">
-                <div className="rounded-md bg-muted p-md"><dt className="font-label text-label text-logo-slate">Opening hours</dt><dd className="text-on-surface">{selected.hours}</dd></div>
-                <div className="rounded-md bg-muted p-md"><dt className="font-label text-label text-logo-slate">Collection</dt><dd className="text-on-surface">{selected.readyIn} · held {settings.retailPointHoldDays} days</dd></div>
+                <div className="rounded-md bg-muted p-md"><dt className="font-label text-label text-logo-slate">Opening hours</dt><dd className="text-on-surface">{selected.openingHours ?? 'Ask the Retail Point'}</dd></div>
+                <div className="rounded-md bg-muted p-md"><dt className="font-label text-label text-logo-slate">Phone</dt><dd className="text-on-surface">{selected.phone ?? 'Not listed'}</dd></div>
               </dl>
               <ul className="space-y-sm font-body text-body-sm text-on-surface">
-                <li className="flex items-center gap-sm"><Icon name="pin" className="text-title-md text-primary" />Show your SMS one-time PIN to collect</li>
+                <li className="flex items-center gap-sm"><Icon name="pin" className="text-title-md text-primary" />Show your collection details to collect</li>
                 <li className="flex items-center gap-sm"><Icon name="assignment_return" className="text-title-md text-primary" />Returns drop-off accepted</li>
                 <li className="flex items-center gap-sm"><Icon name="scale" className="text-title-md text-primary" />Parcels up to {settings.retailPointMaxWeightKg} kg</li>
               </ul>
               <div className="flex flex-col sm:flex-row gap-sm">
                 <Button icon="check" onClick={() => choose(selected)}>Collect my orders here</Button>
-                <Button variant="secondary" icon="directions" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.address)}`}>Directions</Button>
+                <Button variant="secondary" icon="directions" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selected.address}, ${selected.city}`)}`}>Directions</Button>
               </div>
             </div>
           </section>

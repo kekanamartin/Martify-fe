@@ -22,7 +22,7 @@ const MobileMenu = lazy(() => import('./MobileMenu'));
  */
 export default function StoreHeader() {
   const { totals, setDrawerOpen, pulse } = useCart();
-  const { wishlist } = useSaved();
+  const { wishlistCount } = useSaved();
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   // Keep the menu mounted after its first open so the close animation can play.
@@ -60,8 +60,8 @@ export default function StoreHeader() {
               <Icon name="local_shipping" className="text-title-md text-primary" />
               <span>Track Order</span>
             </Link>
-            <IconButton icon="favorite" label={`Saved items, ${wishlist.length}`} to="/account/wishlist" className="hidden sm:inline-flex">
-              <CountBadge count={wishlist.length} className="!bg-tertiary" />
+            <IconButton icon="favorite" label={`Saved items, ${wishlistCount}`} to="/account/wishlist" className="hidden sm:inline-flex">
+              <CountBadge count={wishlistCount} className="!bg-tertiary" />
             </IconButton>
             {user ? (
               <Link to={homeFor(user)} className="hidden lg:inline-flex items-center gap-xs rounded-full px-md py-sm font-navigation text-navigation text-on-surface hover:bg-muted transition-colors duration-state-change">

@@ -55,6 +55,10 @@ export default function PortalLayout({ portalKey }) {
     return <Navigate to="/vendor/pending" replace />;
   }
 
+  // Someone without access (for example a customer opening /admin) gets a neutral bar:
+  // no portal name, role badge or portal links.
+  const chrome = allowed ? portal : { home: '/', label: null, headerLinks: null, user: null, footer: null, footerLink: null };
+
   return (
     <PortalContext.Provider value={portal}>
       <ScrollToTop />
@@ -63,28 +67,28 @@ export default function PortalLayout({ portalKey }) {
         <header className="sticky top-0 z-40 bg-secondary text-on-secondary border-b border-logo-slate">
           <div className="max-w-7xl mx-auto px-lg sm:px-xl py-md flex items-center justify-between gap-lg">
             <div className="flex items-center gap-md min-w-0">
-              <Logo to={portal.home} onDark />
-              <span className="px-md py-xs rounded-full bg-muted text-on-muted font-label text-label truncate">{portal.label}</span>
+              <Logo to={chrome.home} onDark />
+              {chrome.label && <span className="px-md py-xs rounded-full bg-muted text-on-muted font-label text-label truncate">{chrome.label}</span>}
             </div>
             <div className="flex items-center gap-lg shrink-0">
-              {portal.headerLinks?.map((l) => (
+              {chrome.headerLinks?.map((l) => (
                 <Link key={l.to} to={l.to} className="hidden sm:inline-flex items-center gap-xs font-navigation text-navigation text-border hover:text-on-secondary transition-colors duration-state-change">
                   {l.icon && <Icon name={l.icon} className="text-title-md" />}
                   <span>{l.label}</span>
                 </Link>
               ))}
-              {portal.user && (
+              {chrome.user && (
                 <Link to="/staff/profile" className="inline-flex items-center gap-xs rounded-full bg-surface text-on-surface px-md py-xs font-navigation text-navigation max-w-[52vw]">
-                  <Icon name={portal.user.icon} className="text-title-md text-primary" />
-                  <span className="truncate">{portal.user.name}</span>
+                  <Icon name={chrome.user.icon} className="text-title-md text-primary" />
+                  <span className="truncate">{chrome.user.name}</span>
                 </Link>
               )}
               <button type="button" onClick={() => logout()} className="inline-flex items-center gap-xs min-h-[44px] font-navigation text-navigation text-border hover:text-on-secondary">
                 <Icon name="logout" className="text-title-md" />
                 <span className="hidden sm:inline">Sign out</span>
               </button>
-              {!portal.user && !portal.headerLinks && (
-                <Link to={portal.home} className="font-navigation text-navigation text-border hover:text-on-secondary">Dashboard Overview</Link>
+              {allowed && !chrome.user && !chrome.headerLinks && (
+                <Link to={chrome.home} className="font-navigation text-navigation text-border hover:text-on-secondary">Dashboard Overview</Link>
               )}
             </div>
           </div>
@@ -102,10 +106,10 @@ export default function PortalLayout({ portalKey }) {
 
         <footer className="w-full bg-secondary text-on-secondary py-xl mt-3xl">
           <div className="max-w-7xl mx-auto px-lg sm:px-xl flex flex-col sm:flex-row items-center justify-between gap-sm font-label text-label text-border">
-            <p>{portal.footer ?? '© 2026 Martify Platform'}</p>
+            <p>{chrome.footer ?? '© 2026 Martify Platform'}</p>
             <div className="flex items-center gap-lg">
-              {portal.footerLink && <Link to={portal.footerLink.to} className="hover:text-on-secondary">{portal.footerLink.label}</Link>}
-              <Link to="/staff/notifications" className="hover:text-on-secondary">Notifications</Link>
+              {chrome.footerLink && <Link to={chrome.footerLink.to} className="hover:text-on-secondary">{chrome.footerLink.label}</Link>}
+              {allowed && <Link to="/staff/notifications" className="hover:text-on-secondary">Notifications</Link>}
               <Link to="/" className="hover:text-on-secondary">Public store</Link>
             </div>
           </div>
