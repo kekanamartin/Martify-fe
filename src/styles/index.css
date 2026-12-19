@@ -1,0 +1,143 @@
+/*
+ * Martify global styles.
+ * Tailwind utilities do most of the work; this file holds the design tokens as CSS
+ * variables, base element rules, and the custom animations Tailwind can't express.
+ * Motion values match DESIGN.md (state-change 120ms, surface-enter 240ms, surface-exit 150ms).
+ */
+@import './animations.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --mf-primary: #001e8c;
+  --mf-secondary: #0b132b;
+  --mf-tertiary: #df060a;
+  --mf-surface: #ffffff;
+  --mf-muted: #e8ecf7;
+  --mf-border: #e5e7eb;
+  --mf-slate: #4b5563;
+  --mf-error: #b91c1c;
+
+  --mf-ease-state: ease-out;
+  --mf-ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --mf-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --mf-dur-state: 120ms;
+  --mf-dur-enter: 240ms;
+  --mf-dur-exit: 150ms;
+
+  /* Height of the mobile bottom navigation, so pages can pad above it. */
+  --mf-bottom-nav: 64px;
+}
+
+@layer base {
+  /* Browsers give fieldsets min-width: min-content, which lets long rows overflow on phones. */
+  fieldset {
+    min-width: 0;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Never allow sideways scrolling on small screens. */
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  img {
+    @apply max-w-full;
+  }
+
+  /* Material Symbols: render glyphs at a fixed box so layout never jumps while the font loads. */
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+
+  .icon-filled {
+    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24 !important;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+
+  /* Global visible focus ring (DESIGN.md: visible focus on pills and buttons). */
+  a:focus-visible,
+  button:focus-visible,
+  [role='button']:focus-visible,
+  summary:focus-visible,
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible {
+    box-shadow: 0 0 0 2px var(--mf-surface), 0 0 0 4px var(--mf-primary);
+  }
+
+  /* Touch targets: at least 44px on coarse pointers (BUILD_PLAN ground rule). */
+  @media (pointer: coarse) {
+    button,
+    [role='button'],
+    select,
+    input[type='checkbox'] + label,
+    input[type='radio'] + label {
+      min-height: 44px;
+    }
+  }
+}
+
+@layer components {
+  .mf-container {
+    @apply max-w-7xl mx-auto px-lg sm:px-xl;
+  }
+
+  /* Hide scrollbars on horizontal pill rails while keeping them scrollable. */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mf-input {
+    @apply w-full rounded-xl border border-border bg-surface px-lg py-sm font-body text-body text-on-surface placeholder:text-logo-slate transition-colors duration-state-change focus:border-primary focus:ring-0;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Space above the mobile bottom nav on store pages. */
+  .pb-safe-bottom-nav {
+    padding-bottom: calc(var(--mf-bottom-nav) + env(safe-area-inset-bottom, 0px));
+  }
+
+  @screen lg {
+    .pb-safe-bottom-nav {
+      padding-bottom: 0;
+    }
+  }
+}

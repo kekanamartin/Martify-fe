@@ -1,0 +1,172 @@
+/*
+ * Martify motion helpers.
+ * Only transform, opacity and colour are animated (GPU friendly, no layout thrash).
+ * Everything is switched off under prefers-reduced-motion at the bottom of this file.
+ */
+
+/* ---------------------------------------------------------------- keyframes */
+@keyframes mf-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mf-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes mf-rise-in {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mf-scale-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes mf-scale-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.97); }
+}
+
+@keyframes mf-slide-in-right {
+  from { transform: translate3d(100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mf-slide-out-right {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+
+@keyframes mf-slide-in-left {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mf-slide-out-left {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-100%, 0, 0); }
+}
+
+@keyframes mf-slide-up {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mf-toast-in {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes mf-shimmer {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+
+@keyframes mf-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mf-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes mf-pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes mf-check-draw {
+  from { stroke-dashoffset: 48; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* --------------------------------------------------------- utility classes */
+.animate-fade-in { animation: mf-fade-in var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-fade-out { animation: mf-fade-out var(--mf-dur-exit) var(--mf-ease-exit) both; }
+.animate-rise-in { animation: mf-rise-in 320ms var(--mf-ease-enter) both; }
+.animate-scale-in { animation: mf-scale-in var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-scale-out { animation: mf-scale-out var(--mf-dur-exit) var(--mf-ease-exit) both; }
+.animate-slide-in-right { animation: mf-slide-in-right var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-slide-out-right { animation: mf-slide-out-right var(--mf-dur-exit) var(--mf-ease-exit) both; }
+.animate-slide-in-left { animation: mf-slide-in-left var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-slide-out-left { animation: mf-slide-out-left var(--mf-dur-exit) var(--mf-ease-exit) both; }
+.animate-slide-up { animation: mf-slide-up var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-toast-in { animation: mf-toast-in var(--mf-dur-enter) var(--mf-ease-enter) both; }
+.animate-pop { animation: mf-pop 320ms var(--mf-ease-enter); }
+.animate-spin-smooth { animation: mf-spin 0.8s linear infinite; }
+.animate-pulse-dot { animation: mf-pulse-dot 1.6s ease-in-out infinite; }
+
+/* Staggered entrance for grids: set --i on each child. */
+.stagger-item {
+  animation: mf-rise-in 360ms var(--mf-ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+/* Skeleton loader with a light shimmer sweep. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--mf-muted);
+  border-radius: 8px;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: mf-shimmer 1.3s ease-in-out infinite;
+}
+
+/* Success tick drawn on the payment result / order confirmation screens. */
+.check-draw path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: mf-check-draw 480ms var(--mf-ease-enter) 160ms forwards;
+}
+
+/* Product image zoom on hover (cards). */
+.img-zoom {
+  transition: transform var(--mf-dur-enter) var(--mf-ease-enter);
+  will-change: transform;
+}
+
+.group:hover .img-zoom {
+  transform: scale(1.03);
+}
+
+/* Press feedback for buttons. */
+.press {
+  transition: transform var(--mf-dur-state) var(--mf-ease-state), background-color var(--mf-dur-state) var(--mf-ease-state),
+    color var(--mf-dur-state) var(--mf-ease-state), border-color var(--mf-dur-state) var(--mf-ease-state);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+/* ------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .skeleton::after {
+    display: none;
+  }
+
+  .check-draw path {
+    stroke-dashoffset: 0;
+  }
+}
