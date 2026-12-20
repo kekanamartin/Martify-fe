@@ -3,93 +3,57 @@ import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import PortalPage from '../../components/portal/PortalPage';
 import StatusBadge from '../../components/portal/StatusBadge';
-import Badge from '../../components/ui/Badge';
+import AsyncState from '../../components/ui/AsyncState';
+import EmptyState from '../../components/ui/EmptyState';
+import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
-import Field from '../../components/ui/Field';
-import Icon from '../../components/ui/Icon';
-import Skeleton from '../../components/ui/Skeleton';
-import { getVendorPayouts, requestPayout } from '../../services/vendorApi';
-import { useToast } from '../../context/ToastContext';
-import { formatDate, formatRand } from '../../utils/format';
+import { SETTLEMENT_STATUS } from '../../components/finance/labels';
+import { vendorFin } from '../../services/financeApi';
+import { formatRand } from '../../utils/format';
 
-/**
- * Payouts (Stitch "Payout Requests"). Weekly payouts of cleared funds, minimum R100,
- * to a verified bank account only. PayFast fees are carried by Martify.
- */
+/** Settlement statements: one per payout run, with the lines, commission and VAT. Payouts run weekly and are paid by bank transfer. */
 export default function VendorPayoutsPage() {
   usePageTitle('Payouts');
-  const { toast } = useToast();
-  const { data, loading, reload } = useAsync(() => getVendorPayouts(), []);
-  const [amount, setAmount] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setErr('');
-    setBusy(true);
-    try {
-      const p = await requestPayout(Math.round(Number(amount.replace(/[^\d.]/g, '')) * 100) / 100);
-      toast(`Payout ${p.id} requested. It is paid in the next weekly run.`);
-      setAmount('');
-      reload();
-    } catch (ex) {
-      setErr(ex.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (loading || !data) return <PortalPage title="Payouts"><Skeleton className="h-96" /></PortalPage>;
-  const { bank, rules } = data;
-  const waiting = data.payouts.some((p) => p.status === 'Requested');
-  const canRequest = bank.verified && data.available >= rules.minimum && !waiting;
-
+  const query = useAsync(() => vendorFin.settlements(), []);
+  const [open, setOpen] = useState(null);
   return (
-    <PortalPage title="Payouts" description={`${rules.schedule} payouts of cleared earnings to your verified bank account.`}>
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-lg items-start">
-        <form onSubmit={submit} noValidate className="bg-surface border border-border rounded-md p-lg sm:p-xl space-y-lg">
-          <div>
-            <p className="font-label text-label text-logo-slate">Available for payout</p>
-            <p className="font-display text-hero-display-mobile text-on-surface tabular-nums">{formatRand(data.available)}</p>
+    <PortalPage title="Payouts" description="Paid weekly for orders delivered at least 7 days ago, from R100. Smaller amounts are added to the next payout.">
+      <AsyncState query={query}>
+        {(r) => (r.items.length === 0 ? <EmptyState icon="payments" title="No payouts yet">Your first payout appears after an order has been delivered for 7 days.</EmptyState> : (
+          <div className="bg-surface border border-border rounded-md overflow-x-auto">
+            <table className="w-full text-left font-body text-body-sm" style={{ minWidth: 640 }}>
+              <thead className="bg-muted/50 font-label text-label text-logo-slate"><tr><th className="px-lg py-md font-normal">Statement</th><th className="px-lg py-md font-normal">Date</th><th className="px-lg py-md font-normal text-right">Net payout</th><th className="px-lg py-md font-normal">Status</th><th /></tr></thead>
+              <tbody className="divide-y divide-border">
+                {r.items.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-lg py-md font-medium">{s.reference}<span className="block font-label text-label text-logo-slate">{s.run}</span></td>
+                    <td className="px-lg py-md text-logo-slate whitespace-nowrap">{s.paidAtText ?? s.createdAtText}</td>
+                    <td className="px-lg py-md text-right tabular-nums">{formatRand(s.net)}</td>
+                    <td className="px-lg py-md"><StatusBadge status={SETTLEMENT_STATUS[s.status]} size="sm" />{s.note && <span className="block font-label text-label text-logo-slate max-w-[240px]">{s.note}</span>}</td>
+                    <td className="px-lg py-md text-right"><Button size="sm" variant="secondary" onClick={() => setOpen(s)}>Statement</Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          {!bank.verified && <p role="alert" className="flex gap-sm rounded-md bg-muted p-md font-body text-body-sm text-error"><Icon name="error" />Your bank account is waiting for verification. Payouts are paused until Martify confirms it.</p>}
-          {waiting && <p className="flex gap-sm rounded-md bg-muted p-md font-body text-body-sm"><Icon name="schedule" className="text-primary" />You have a payout waiting for the next run.</p>}
-          <div className="flex flex-col sm:flex-row sm:items-end gap-sm">
-            <Field label="Amount (R)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={err} hint={`Minimum R${rules.minimum}`} className="flex-1" disabled={!canRequest} />
-            <Button variant="secondary" disabled={!canRequest} onClick={() => setAmount(String(data.available))} className="sm:mb-[22px]">Withdraw all</Button>
+        ))}
+      </AsyncState>
+      <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open ? `Statement ${open.reference}` : ''} size="lg">
+        {open && (
+          <div className="space-y-lg font-body text-body-sm">
+            <dl className="grid grid-cols-2 gap-md">
+              <div><dt className="text-logo-slate">Gross sales (item value)</dt><dd className="tabular-nums">{formatRand(open.sales)}</dd></div>
+              <div><dt className="text-logo-slate">Minus commission</dt><dd className="tabular-nums">{open.commission > 0 ? '−' : ''}{formatRand(Math.abs(open.commission))}{open.commissionVat ? ` (incl. VAT ${formatRand(open.commissionVat)})` : ''}</dd></div>
+              <div><dt className="text-logo-slate">Minus refunds and recoveries</dt><dd className="tabular-nums">{open.refunds > 0 ? '−' : ''}{formatRand(open.refunds)}</dd></div>
+              {open.other !== 0 && <div><dt className="text-logo-slate">Delivery and other</dt><dd className="tabular-nums">{formatRand(open.other)}</dd></div>}
+              {open.vatRegistered && <div><dt className="text-logo-slate">VAT in your sales</dt><dd className="tabular-nums">{formatRand(open.salesVat)}</dd></div>}
+              <div><dt className="text-logo-slate">Equals net payout</dt><dd className="tabular-nums font-medium">{formatRand(open.net)}</dd></div>
+              {open.paidReference && <div><dt className="text-logo-slate">Bank reference</dt><dd>{open.paidReference}</dd></div>}
+            </dl>
+            <ul className="divide-y divide-border">{open.lines.map((l) => <li key={l.id} className="py-sm flex justify-between gap-md"><span>{l.description}</span><span className="tabular-nums">{formatRand(l.amount)}</span></li>)}</ul>
           </div>
-          <Button type="submit" block loading={busy} disabled={!canRequest} icon="send_money">Request payout</Button>
-          <p className="font-body text-body-sm text-logo-slate">Martify pays the PayFast fees.</p>
-        </form>
-
-        <aside className="bg-surface border border-border rounded-md p-lg sm:p-xl space-y-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-title text-title-md text-on-surface">Bank account</h2>
-            {bank.verified ? <Badge tone="success" size="sm">Verified</Badge> : <Badge tone="danger" size="sm">Not verified</Badge>}
-          </div>
-          <dl className="font-body text-body-sm space-y-xs">
-            <div className="flex justify-between gap-md"><dt className="text-logo-slate">Bank</dt><dd>{bank.bankName}</dd></div>
-            <div className="flex justify-between gap-md"><dt className="text-logo-slate">Account</dt><dd className="tabular-nums">•••• {bank.accountLast4}</dd></div>
-            <div className="flex justify-between gap-md"><dt className="text-logo-slate">Holder</dt><dd className="text-right">{bank.accountHolder}</dd></div>
-          </dl>
-          <Button variant="link" to="/vendor/profile">Change bank details</Button>
-        </aside>
-      </div>
-
-      <section className="bg-surface border border-border rounded-md overflow-hidden">
-        <h2 className="font-title text-title-md text-on-surface px-lg py-md border-b border-border">Payout history</h2>
-        <ul className="divide-y divide-border">
-          {data.payouts.map((p) => (
-            <li key={p.id} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_1fr_auto_auto] items-center gap-x-lg gap-y-xs px-lg py-md">
-              <div><p className="font-body text-body-medium tabular-nums">{p.id}</p><p className="font-label text-label text-logo-slate">Requested {formatDate(p.requestedAt)}</p></div>
-              <p className="hidden sm:block font-body text-body-sm text-logo-slate">{p.paidAt ? `Paid ${formatDate(p.paidAt)}` : 'Next weekly run'} · {p.account}</p>
-              <StatusBadge status={p.status} size="sm" />
-              <p className="font-body text-body-medium tabular-nums text-right col-span-2 sm:col-span-1">{formatRand(p.amount)}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+        )}
+      </Modal>
     </PortalPage>
   );
 }

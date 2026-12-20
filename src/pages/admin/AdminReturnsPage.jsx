@@ -16,11 +16,11 @@ import { adminLogistics } from '../../services/logisticsApi';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../app/access';
 import { label } from '../../components/ops/status';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, formatRand } from '../../utils/format';
 
 const TABS = [['REQUESTED', 'To decide'], ['APPROVED', 'Approved'], ['IN_TRANSIT', 'On the way'], ['RECEIVED', 'Received'], ['', 'All']];
 
-/** Admin › Returns: customer returns, uncollected parcels and failed deliveries. Approve or reject, and follow the logistics steps. Refunds are Module 4. */
+/** Admin › Returns: customer returns, uncollected parcels and failed deliveries. Approve or reject, and follow the logistics steps. The refund starts when the goods are checked in. */
 export default function AdminReturnsPage() {
   usePageTitle('Returns');
   const { user } = useAuth();
@@ -53,7 +53,7 @@ export default function AdminReturnsPage() {
             {(r) => r && (
               <div className="space-y-lg">
                 <div className="flex flex-wrap items-center justify-between gap-md"><p className="font-title text-title-md">{r.reference}</p><Pill code={r.status} /></div>
-                <DetailList items={[['Order', r.orderNumber], ['Parcel', r.trackingNumber], ['Kind', label(r.kind)], ['Reason', label(r.reason)], ['Return window', label(r.window)], ['How it comes back', label(r.method)], ['Asked', formatDateTime(r.requestedAt)], r.decidedAt && ['Decided', formatDateTime(r.decidedAt)], r.receivedAt && ['Received at warehouse', formatDateTime(r.receivedAt)], ['Refund', r.refundStatus === 'PENDING_MODULE_4' ? 'Waiting for the refunds module. Nothing has been paid.' : 'Not started']]} />
+                <DetailList items={[['Order', r.orderNumber], ['Parcel', r.trackingNumber], ['Kind', label(r.kind)], ['Reason', label(r.reason)], ['Return window', label(r.window)], ['How it comes back', label(r.method)], ['Asked', formatDateTime(r.requestedAt)], r.decidedAt && ['Decided', formatDateTime(r.decidedAt)], r.receivedAt && ['Received at warehouse', formatDateTime(r.receivedAt)], ['Refund', r.refund ? `${r.refund.reference}: ${formatRand(r.refund.amount)} (${r.refund.status === 'COMPLETED' ? 'paid' : r.refund.status.toLowerCase()}${r.refund.toWallet > 0 ? `, ${formatRand(r.refund.toWallet)} to wallet` : ''})` : r.refundStatus === 'NOT_REQUIRED' ? 'Nothing to refund' : 'Starts when the goods are checked in']]} />
                 {r.details && <p className="font-body text-body-sm">Customer says: “{r.details}”</p>}
                 {r.decisionNote && <p className="font-body text-body-sm text-logo-slate">Note: {r.decisionNote}</p>}
                 <ul className="divide-y divide-border">

@@ -1,63 +1,47 @@
+import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
+import usePaged from '../../hooks/usePaged';
 import useAsync from '../../hooks/useAsync';
 import PortalPage from '../../components/portal/PortalPage';
+import ServerTable from '../../components/portal/ServerTable';
+import StatCard from '../../components/portal/StatCard';
 import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
+import Field from '../../components/ui/Field';
 import Skeleton from '../../components/ui/Skeleton';
-import { getCommissionStatements } from '../../services/vendorApi';
-import { RATE_CARD } from '../../data/mockVendorPortal';
+import { vendorFin } from '../../services/financeApi';
 import { formatRand } from '../../utils/format';
 
-const neg = (n) => (n ? `−${formatRand(Math.abs(n))}` : '—');
-
-/** Commission statements (Stitch "Commission Statements"): monthly totals and the rate card. */
+/** Commission statement: for each delivered item the rule, the rate, what it was applied to and the result. Refunds show as commission given back. */
 export default function VendorCommissionsPage() {
-  usePageTitle('Commission Statements');
-  const { data, loading } = useAsync(() => getCommissionStatements(), []);
-  if (loading || !data) return <PortalPage title="Commission statements"><Skeleton className="h-96" /></PortalPage>;
-
+  usePageTitle('Commissions');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const { query, setPage } = usePaged((p) => vendorFin.commissions(p), { ...(from && { from }), ...(to && { to }) }, 20);
+  const totals = useAsync(() => vendorFin.commissions({ pageSize: 1, ...(from && { from }), ...(to && { to }) }), [from, to]);
+  const t = totals.data?.totals;
   return (
-    <PortalPage title="Commission statements" description="Commission is charged per category on the selling price. There is no monthly fee.">
-      <ul className="space-y-md">
-        {data.statements.map((s, i) => {
-          const net = s.gross + s.commission + s.warehouseFees + s.refunds;
-          return (
-            <li key={s.period} className="stagger-item bg-surface border border-border rounded-md p-lg sm:p-xl" style={{ '--i': i }}>
-              <div className="flex flex-wrap items-center justify-between gap-sm mb-md">
-                <h2 className="font-title text-title-md text-on-surface">{s.label}</h2>
-                {s.inProgress ? <Badge tone="muted" size="sm">In progress</Badge> : <Button size="sm" variant="secondary" icon="picture_as_pdf" onClick={() => window.print()}>Statement PDF</Button>}
-              </div>
-              <dl className="grid grid-cols-2 md:grid-cols-5 gap-md font-body text-body-sm">
-                <div><dt className="font-label text-label text-logo-slate">Gross sales</dt><dd className="tabular-nums">{formatRand(s.gross)}</dd></div>
-                <div><dt className="font-label text-label text-logo-slate">Commission</dt><dd className="tabular-nums">{neg(s.commission)}</dd></div>
-                <div><dt className="font-label text-label text-logo-slate">Warehouse fees</dt><dd className="tabular-nums">{neg(s.warehouseFees)}</dd></div>
-                <div><dt className="font-label text-label text-logo-slate">Refunds</dt><dd className="tabular-nums">{neg(s.refunds)}</dd></div>
-                <div className="col-span-2 md:col-span-1"><dt className="font-label text-label text-logo-slate">Net earnings</dt><dd className="font-title text-body-medium text-primary tabular-nums">{formatRand(net)}</dd></div>
-              </dl>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-        <section className="bg-surface border border-border rounded-md p-lg sm:p-xl">
-          <h2 className="font-title text-title-md text-on-surface mb-md">Commission rates</h2>
-          <ul className="divide-y divide-border font-body text-body-sm">
-            {RATE_CARD.map((r) => (
-              <li key={r.label} className="flex justify-between gap-md py-sm"><span>{r.label}</span><span className="tabular-nums">{Math.round(r.rate * 100)}%</span></li>
-            ))}
-          </ul>
-        </section>
-        <section className="bg-surface border border-border rounded-md p-lg sm:p-xl">
-          <h2 className="font-title text-title-md text-on-surface mb-md">Warehouse fees</h2>
-          <ul className="divide-y divide-border font-body text-body-sm">
-            <li className="flex justify-between py-sm"><span>Handling, small item</span><span className="tabular-nums">{formatRand(data.fees.small)}</span></li>
-            <li className="flex justify-between py-sm"><span>Handling, medium item</span><span className="tabular-nums">{formatRand(data.fees.medium)}</span></li>
-            <li className="flex justify-between py-sm"><span>Handling, large item</span><span className="tabular-nums">{formatRand(data.fees.large)}</span></li>
-            <li className="flex justify-between gap-md py-sm"><span>Storage</span><span className="text-right">Free for {data.fees.freeStorageDays} days, then {formatRand(data.fees.storagePerItemWeek)} per item per week</span></li>
-          </ul>
-        </section>
+    <PortalPage title="Commissions" description="Martify acts as your agent and keeps a commission on each delivered item. The rate comes from the rule in force on the day of the order.">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
+        {!t ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />) : (
+          <>
+            <StatCard index={0} icon="shopping_bag" label="Sales (commission base)" value={formatRand(t.sales)} />
+            <StatCard index={1} icon="percent" label="Commission" value={formatRand(t.commission)} hint="After commission given back on refunds" />
+            <StatCard index={2} icon="receipt_long" label="VAT in the commission" value={formatRand(t.commissionVat)} hint={t.vatRegistered ? 'You are VAT registered' : 'Shown when Martify is VAT registered'} />
+          </>
+        )}
       </div>
+      <div className="flex flex-wrap gap-md"><Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <ServerTable
+        query={query} onPage={setPage} empty="No commission yet" emptyText="Commission is recorded when an item is delivered." minWidth={900}
+        columns={[
+          { key: 'at', header: 'Date', render: (r) => r.atText },
+          { key: 'item', header: 'Item', render: (r) => <span>{r.item}<span className="block font-label text-label text-logo-slate">{r.parcel} · × {r.quantity}</span></span> },
+          { key: 'rule', header: 'Rule', render: (r) => <span>{r.rule}<span className="block font-label text-label text-logo-slate">{r.ratePct}% of {formatRand(r.baseAmount)}</span></span> },
+          { key: 'kind', header: 'Type', render: (r) => (r.kind === 'SALE' ? <Badge size="sm">Sale</Badge> : <Badge tone="info" size="sm">Given back</Badge>) },
+          { key: 'commission', header: 'Commission', align: 'right', render: (r) => `${r.kind === 'SALE' ? '' : '−'}${formatRand(r.commission)}` },
+          { key: 'vat', header: 'VAT in it', align: 'right', render: (r) => (r.commissionVat ? formatRand(r.commissionVat) : '—') },
+        ]}
+      />
     </PortalPage>
   );
 }

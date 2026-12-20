@@ -60,6 +60,7 @@ export const dc = {
   completeManifest: (id) => http.post(`/dc/manifests/${enc(id)}/complete`),
   discrepancies: (params) => http.get('/dc/discrepancies', params),
   resolve: (id, note) => http.post(`/dc/discrepancies/${enc(id)}/resolve`, { note }),
+  returns: (params) => http.get('/dc/returns', params),
   performance: (params) => http.get('/dc/performance', params),
 };
 

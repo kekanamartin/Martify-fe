@@ -8,7 +8,7 @@
 export const PORTAL_ACCESS = {
   account: ['account.self'],
   vendor: ['vendor.portal'],
-  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage', 'orders.read', 'payments.read', 'reports.read', 'support.manage', 'reviews.moderate', 'promotions.manage', 'retailpoints.manage', 'notifications.manage', 'logistics.manage', 'returns.manage'],
+  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage', 'orders.read', 'payments.read', 'reports.read', 'support.manage', 'reviews.moderate', 'promotions.manage', 'retailpoints.manage', 'notifications.manage', 'logistics.manage', 'returns.manage', 'finance.read'],
   warehouse: ['warehouse.portal'],
   dc: ['dc.portal'],
   retail: ['retailpoint.portal'],
@@ -25,7 +25,12 @@ export const ADMIN_ITEM_ACCESS = {
   '/admin/brands': ['catalogue.manage'],
   '/admin/vendors': ['vendors.read'],
   '/admin/warehouses': ['warehouses.read'],
-  '/admin/commissions': ['settings.read'],
+  '/admin/finance': ['finance.read'],
+  '/admin/ledger': ['finance.read'],
+  '/admin/refunds': ['finance.read'],
+  '/admin/payouts': ['finance.read'],
+  '/admin/wallets': ['finance.read'],
+  '/admin/commissions': ['finance.read'],
   '/admin/settings': ['settings.read'],
   '/admin/staff': ['staff.read', 'staff.manage'],
   '/admin/website-settings': ['website.manage'],
@@ -46,6 +51,9 @@ export const ADMIN_ITEM_ACCESS = {
   '/admin/inventory': ['reports.inventory', 'logistics.manage'],
   '/admin/returns': ['returns.manage', 'logistics.manage'],
   '/admin/reports': ['reports.read'],
+  '/admin/reports/all': ['reports.read', 'finance.read'],
+  '/admin/retention': ['privacy.manage'],
+  '/admin/integrations': ['integrations.read'],
 };
 
 /** Pages inside the staff portals that need more than the portal permission. */
@@ -60,6 +68,8 @@ export const STAFF_PAGE_ACCESS = {
   '/warehouse/transfers': ['warehouse.manage', 'warehouse.inbound'],
   '/warehouse/reports': ['reports.inventory'],
   '/dc/reports': ['reports.inventory', 'dc.portal'],
+  '/retail-point/earnings': ['earnings.self'],
+  '/delivery/earnings': ['earnings.self'],
 };
 
 /** Permissions for a page: the exact entry, or the closest parent entry (so /admin/orders/123 follows /admin/orders). Unlisted pages need nothing extra. */

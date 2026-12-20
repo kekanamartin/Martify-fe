@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import useAction from '../../hooks/useAction';
@@ -9,7 +9,7 @@ import Pill from '../../components/ops/Pill';
 import Section from '../../components/ops/Section';
 import { customerLogistics } from '../../services/logisticsApi';
 import { label } from '../../components/ops/status';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, formatRand } from '../../utils/format';
 
 const STEPS = [['requestedAt', 'Request sent'], ['decidedAt', 'Approved or decided'], ['inTransitAt', 'On its way back to us'], ['receivedAt', 'Received and checked']];
 
@@ -35,7 +35,13 @@ export default function ReturnDetailPage() {
                 {r.status === 'CANCELLED' && 'This return was cancelled.'}
               </p>
               {r.decisionNote && <p className="font-body text-body-sm text-logo-slate">Message from us: {r.decisionNote}</p>}
-              {r.refundStatus === 'PENDING_MODULE_4' ? <p className="rounded-md bg-muted px-lg py-sm font-body text-body-sm">Refund will be processed after we receive and check the item.</p> : r.status !== 'REJECTED' && r.status !== 'CANCELLED' && <p className="rounded-md bg-muted px-lg py-sm font-body text-body-sm">Refund will be processed after we receive and check the item.</p>}
+              {r.refund ? (
+                <p className="rounded-md bg-muted px-lg py-sm font-body text-body-sm">
+                  {r.refund.status === 'COMPLETED' ? `Refunded ${formatRand(r.refund.amount)}` : r.refund.status === 'FAILED' ? `Your refund of ${formatRand(r.refund.amount)} is delayed. We are fixing it.` : `Your refund of ${formatRand(r.refund.amount)} is on its way`}
+                  {r.refund.toWallet > 0 && r.refund.toOriginal > 0 ? `: ${formatRand(r.refund.toOriginal)} to your original payment and ${formatRand(r.refund.toWallet)} to your Martify wallet.` : r.refund.toWallet > 0 ? ' to your Martify wallet.' : ' to your original payment method.'}
+                  {r.refund.delivery > 0 ? ` This includes ${formatRand(r.refund.delivery)} delivery.` : ''} <Link to="/account/refunds" className="text-primary underline">Refund history</Link>
+                </p>
+              ) : r.status !== 'REJECTED' && r.status !== 'CANCELLED' && <p className="rounded-md bg-muted px-lg py-sm font-body text-body-sm">Your refund is sent as soon as we receive and check the item.</p>}
             </Section>
             <Section title="Details">
               <dl className="grid sm:grid-cols-2 gap-md font-body text-body-sm">

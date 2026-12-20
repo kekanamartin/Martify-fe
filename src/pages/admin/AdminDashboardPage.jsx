@@ -6,7 +6,9 @@ import StatCard from '../../components/portal/StatCard';
 import AsyncState from '../../components/ui/AsyncState';
 import Icon from '../../components/ui/Icon';
 import { getDashboard } from '../../services/adminLive';
+import FigureTiles from '../../components/finance/FigureTiles';
 import { useAuth } from '../../context/AuthContext';
+import { can } from '../../app/access';
 import { formatDate, formatDateTime, formatRand, plural } from '../../utils/format';
 
 /** The tiles a role may see. The server only sends the sections that role is allowed to read. */
@@ -50,6 +52,7 @@ export default function AdminDashboardPage() {
           const queue = queueFor(d);
           return (
             <>
+              {can(user, ['finance.read']) && <FigureTiles />}
               {tiles.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-md">
                   {tiles.map((t, i) => <StatCard key={t.label} index={i} {...t} />)}

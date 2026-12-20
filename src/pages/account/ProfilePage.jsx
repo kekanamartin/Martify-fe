@@ -12,7 +12,7 @@ import { http } from '../../services/http';
 import { shopApi } from '../../services/shopApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { formatDate } from '../../utils/format';
+import { formatDate, formatRand } from '../../utils/format';
 
 const card = 'bg-surface border border-border rounded-md p-lg sm:p-xl';
 
@@ -30,8 +30,10 @@ export default function ProfilePage() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [ackWallet, setAckWallet] = useState(false);
   const [exporting, setExporting] = useState(false);
   const request = useAsync(() => shopApi.deleteRequest(), []);
+  const walletLeft = Number(request.data?.wallet?.available ?? 0);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const dirty = form.firstName !== user.firstName || form.lastName !== user.lastName || (form.mobile ?? '') !== (user.mobile ?? '');
@@ -93,10 +95,11 @@ export default function ProfilePage() {
     setDeleting(true);
     setDeleteError('');
     try {
-      await shopApi.requestDeletion({ password: deletePassword });
+      await shopApi.requestDeletion({ password: deletePassword, acknowledgeWallet: ackWallet });
       toast('Deletion requested. You can cancel it on this page until it is processed.', { tone: 'info' });
       setDeleteOpen(false);
       setDeletePassword('');
+      setAckWallet(false);
       request.reload();
     } catch (err) {
       setDeleteError(err.fields?.password ?? err.message);
@@ -171,9 +174,15 @@ export default function ProfilePage() {
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete your account?" size="sm" padded={false}>
         <form onSubmit={requestDeletion} noValidate className="p-xl space-y-lg">
           <p className="font-body text-body-sm text-logo-slate">Your account is deleted after a waiting period. Until then you can cancel the request here. Enter your password to confirm.</p>
+          {walletLeft > 0 && (
+            <label className="flex items-start gap-sm font-body text-body-sm text-on-surface">
+              <input type="checkbox" className="mt-1" checked={ackWallet} onChange={(e) => setAckWallet(e.target.checked)} />
+              <span>I understand that my {formatRand(walletLeft)} wallet credit cannot be paid out as cash and is lost when my account is deleted.</span>
+            </label>
+          )}
           <PasswordField label="Current password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
           {deleteError && <p role="alert" className="font-body text-body-sm text-error">{deleteError}</p>}
-          <div className="flex justify-end gap-sm"><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Keep my account</Button><Button type="submit" variant="danger" loading={deleting} disabled={!deletePassword}>Request deletion</Button></div>
+          <div className="flex justify-end gap-sm"><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Keep my account</Button><Button type="submit" variant="danger" loading={deleting} disabled={!deletePassword || (walletLeft > 0 && !ackWallet)}>Request deletion</Button></div>
         </form>
       </Modal>
     </AccountPage>

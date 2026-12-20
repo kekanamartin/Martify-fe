@@ -55,6 +55,7 @@ export const portals = {
         items: [
           { to: '/vendor', icon: 'dashboard', label: 'Dashboard', end: true },
           { to: '/vendor/reports', icon: 'bar_chart', label: 'Reports' },
+          { to: '/vendor/reports/all', icon: 'summarize', label: 'Business Reports' },
         ],
       },
       {
@@ -79,9 +80,10 @@ export const portals = {
       {
         title: 'Finance & Business',
         items: [
-          { preview: true, to: '/vendor/wallet', icon: 'account_balance_wallet', label: 'Vendor Wallet' },
-          { preview: true, to: '/vendor/commissions', icon: 'receipt_long', label: 'Commissions' },
-          { preview: true, to: '/vendor/payouts', icon: 'payments', label: 'Payout Requests' },
+          { to: '/vendor/wallet', icon: 'account_balance_wallet', label: 'Vendor Wallet' },
+          { to: '/vendor/commissions', icon: 'receipt_long', label: 'Commissions' },
+          { to: '/vendor/payouts', icon: 'payments', label: 'Payouts' },
+          { to: '/vendor/refunds', icon: 'currency_exchange', label: 'Refunds' },
           { to: '/vendor/profile', icon: 'business', label: 'Business Profile' },
         ],
       },
@@ -134,7 +136,10 @@ export const portals = {
       {
         title: 'Finance',
         items: [
+          { to: '/admin/finance', icon: 'monitoring', label: 'Finance Dashboard' },
           { to: '/admin/payments', icon: 'credit_card', label: 'Payments' },
+          { to: '/admin/refunds', icon: 'currency_exchange', label: 'Refunds & Disputes' },
+          { to: '/admin/ledger', icon: 'menu_book', label: 'Ledger' },
           { to: '/admin/wallets/martify', icon: 'account_balance', label: 'Martify Wallet' },
           { to: '/admin/wallets/customers', icon: 'account_balance_wallet', label: 'Customer Wallets' },
           { to: '/admin/wallets/vendors', icon: 'account_balance_wallet', label: 'Vendor Wallets' },
@@ -143,13 +148,15 @@ export const portals = {
           { to: '/admin/settings', icon: 'tune', label: 'Commercial Settings' },
           { to: '/admin/commissions', icon: 'percent', label: 'Commission Rules' },
           { to: '/admin/payouts', icon: 'payments', label: 'Payouts' },
-          { to: '/admin/reports', icon: 'bar_chart', label: 'Reports' },
+          { to: '/admin/reports', icon: 'bar_chart', label: 'Sales Report' },
+          { to: '/admin/reports/all', icon: 'summarize', label: 'Business Reports' },
         ],
       },
       {
         title: 'Governance',
         items: [
           { to: '/admin/staff', icon: 'admin_panel_settings', label: 'Staff & Permissions' },
+          { to: '/admin/retention', icon: 'auto_delete', label: 'Data Retention' },
           { to: '/admin/website-settings', icon: 'web', label: 'Website Settings' },
           { to: '/admin/notification-templates', icon: 'mail', label: 'Notification Templates' },
           { to: '/admin/integrations', icon: 'api', label: 'API Integrations' },
@@ -207,6 +214,7 @@ export const portals = {
       {
         title: 'Reports',
         items: [
+          { to: '/dc/returns', icon: 'assignment_return', label: 'Returns & Refunds' },
           { to: '/dc/discrepancies', icon: 'report_problem', label: 'Discrepancies' },
           { to: '/dc/reports', icon: 'bar_chart', label: 'Performance' },
         ],
@@ -233,7 +241,7 @@ export const portals = {
       },
       {
         title: 'Fees',
-        items: [{ to: '/retail-point/transactions', icon: 'receipt_long', label: 'Fee Records' }],
+        items: [{ to: '/retail-point/transactions', icon: 'receipt_long', label: 'Fee Records' }, { to: '/retail-point/earnings', icon: 'account_balance_wallet', label: 'Earnings' }],
       },
     ],
   },
@@ -246,7 +254,7 @@ export const portals = {
     sections: [
       {
         title: 'Today',
-        items: [{ to: '/delivery', icon: 'local_shipping', label: 'My Tasks', end: true }],
+        items: [{ to: '/delivery', icon: 'local_shipping', label: 'My Tasks', end: true }, { to: '/delivery/earnings', icon: 'account_balance_wallet', label: 'Earnings' }],
       },
     ],
   },

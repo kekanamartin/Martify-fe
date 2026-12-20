@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import Button from '../../components/ui/Button';
@@ -54,6 +54,8 @@ export default function CheckoutPage() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState({});
   const [placing, setPlacing] = useState(false);
+  const navigate = useNavigate();
+  const [useWallet, setUseWallet] = useState(false);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
   const [quoting, setQuoting] = useState(false);
@@ -100,6 +102,9 @@ export default function CheckoutPage() {
 
   const totals = { ...(quote ?? cartTotals), itemCount: cartTotals.itemCount };
   const rpOk = totals.deliveryOptions.retailPoint.available;
+  const wallet = quote?.wallet;
+  const walletUse = useWallet && wallet && wallet.usable > 0 ? wallet.usable : 0;
+  const toPay = Math.max(0, Math.round(((totals.total ?? 0) - walletUse) * 100) / 100);
 
   const validate = () => {
     const e = {};
@@ -123,11 +128,13 @@ export default function CheckoutPage() {
         addressId: method === 'HOME_DELIVERY' ? addressId : undefined,
         retailPointId: method === 'RETAIL_POINT' ? retailPointId : undefined,
         couponCode: couponCode ?? undefined,
+        walletAmount: walletUse > 0 ? walletUse : undefined,
         acceptTerms: true,
       });
       // The coupon is used up by this order, so it leaves the cart now. The cart items stay until the payment is confirmed.
       cart.removeCoupon();
-      // Go to PayFast now.
+      // The wallet covered the whole order: it is already paid. Otherwise go to PayFast now.
+      if (!res.redirect) { cart.refresh?.(); navigate(`/payment/result?order=${encodeURIComponent(res.order.orderNumber)}&outcome=return`); return; }
       redirectToPayFast(res.redirect);
     } catch (err) {
       setPlacing(false);
@@ -238,7 +245,19 @@ export default function CheckoutPage() {
           </Step>
 
           <Step n={2} title="Payment and Terms">
-            <div className="flex items-start gap-md rounded-md border border-primary bg-muted p-lg mb-lg">
+            {wallet && wallet.usable > 0 && (
+              <label className="flex items-start gap-md rounded-md border border-border p-lg mb-lg cursor-pointer hover:border-primary">
+                <input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} className="mt-1 rounded text-primary focus:ring-primary" />
+                <span>
+                  <span className="flex items-center gap-xs font-body text-body-medium text-on-surface"><Icon name="account_balance_wallet" className="text-title-md text-primary" />Use my Martify wallet</span>
+                  <span className="block font-body text-body-sm text-logo-slate">
+                    You have {formatRand(wallet.available)}. {wallet.canPayInFull ? 'It covers the whole order.' : `We use ${formatRand(wallet.usable)} and you pay the rest ${formatRand(Math.max(0, totals.total - wallet.usable))} with PayFast.`}
+                  </span>
+                  {useWallet && <span className="block font-label text-label text-primary mt-xs">{toPay === 0 ? 'Nothing to pay with PayFast.' : `To pay with PayFast: ${formatRand(toPay)}`}</span>}
+                </span>
+              </label>
+            )}
+            <div className={cx('flex items-start gap-md rounded-md border border-primary bg-muted p-lg mb-lg', toPay === 0 && useWallet && 'opacity-60')}>
               <Icon name="lock" className="text-title-md text-primary mt-[2px]" />
               <div>
                 <p className="font-body text-body-medium text-on-surface">Pay securely with PayFast</p>
@@ -277,11 +296,18 @@ export default function CheckoutPage() {
           </ul>
           {totals.parcels?.length > 1 && <p className="font-label text-label text-logo-slate">{plural(totals.parcels.length, 'parcel')}: one payment, a tracking number for each.</p>}
           <CouponForm />
-          <OrderSummary totals={totals} />
+          <OrderSummary totals={totals}>
+            {walletUse > 0 && (
+              <div className="space-y-sm pt-sm">
+                <div className="flex items-center justify-between gap-md text-primary"><span>Martify wallet</span><span className="tabular-nums">−{formatRand(walletUse)}</span></div>
+                <div className="flex items-center justify-between gap-md font-medium"><span>{toPay === 0 ? 'To pay' : 'To pay with PayFast'}</span><span className="tabular-nums">{formatRand(toPay)}</span></div>
+              </div>
+            )}
+          </OrderSummary>
           {quoteError && <p role="alert" className="font-label text-label text-error">{quoteError}</p>}
           {totals.problems?.filter((p) => !p.productId).map((p) => <p key={p.message} role="alert" className="font-label text-label text-error">{p.message}</p>)}
           <Button type="submit" block size="lg" icon="lock" loading={placing} disabled={blocked && !placing}>
-            {placing ? 'Taking you to PayFast…' : `Pay ${formatRand(totals.total)}`}
+            {placing ? (toPay === 0 && walletUse > 0 ? 'Placing your order…' : 'Taking you to PayFast…') : walletUse > 0 ? (toPay === 0 ? 'Pay with wallet' : `Pay ${formatRand(toPay)} with PayFast`) : `Pay ${formatRand(totals.total)}`}
           </Button>
           <p className="text-center font-label text-label text-logo-slate">Encrypted payment · Prices include VAT where the vendor is VAT registered</p>
         </aside>

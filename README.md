@@ -31,7 +31,7 @@ product page (stock, variants, reviews).
 
 Customer account (`/account`): dashboard, orders and order detail (parcels, history, cancel, invoice), invoices,
 notifications, support tickets, my reviews, wishlist, delivery addresses, profile (password, download or delete my data).
-Wallet, Returns and Refund History say "Coming later (Module 4)".
+Wallet (balance, statement, top-up screen that stays closed while the switch is off), Returns and Refund History (with dispute button) are built in Module 4A. Checkout can use wallet credit.
 
 Vendor portal (`/vendor`): dashboard, incoming orders and order detail (processing steps, out-of-stock cancel),
 pricing and promotions, customer reviews, sales reports with CSV.

@@ -29,6 +29,7 @@ export default function RetailReturnsPage() {
             { key: 'orderNumber', header: 'Order' },
             { key: 'reason', header: 'Reason', render: (r) => label(r.reason) },
             { key: 'items', header: 'Items', align: 'right', render: (r) => r.items.reduce((n, i) => n + i.quantity, 0) },
+            { key: 'refund', header: 'Refund', render: (r) => (r.refund ? (r.refund.status === 'COMPLETED' ? 'Refunded' : 'Pending') : r.refundStatus === 'NOT_REQUIRED' ? 'None' : 'After check-in') },
             { key: 'at', header: 'Approved', render: (r) => (r.decidedAt ? formatDate(r.decidedAt) : '–') },
           ]} />
       </Section>
