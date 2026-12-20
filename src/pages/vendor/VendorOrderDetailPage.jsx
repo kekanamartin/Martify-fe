@@ -12,7 +12,7 @@ import { StatusHistory } from '../../components/ecommerce/OrderParcels';
 import { shopApi } from '../../services/shopApi';
 import { statusTone } from '../../utils/status';
 import { useToast } from '../../context/ToastContext';
-import { formatDateTime, formatRand } from '../../utils/format';
+import { formatDateTime, formatRand, formatDeduction } from '../../utils/format';
 
 const CANCEL_STATES = ['PAYMENT_CONFIRMED', 'AWAITING_VENDOR_PROCESSING', 'PROCESSING'];
 
@@ -97,8 +97,9 @@ export default function VendorOrderDetailPage() {
                 </section>
                 <dl className="rounded-md border border-border p-lg font-body text-body-sm space-y-xs">
                   <div className="flex justify-between"><dt className="text-logo-slate">Customer paid for goods</dt><dd className="tabular-nums">{formatRand(o.money.subtotal - o.money.discount)}</dd></div>
+                  {o.money.refunded > 0 && <div className="flex justify-between"><dt className="text-logo-slate">Refunded to the customer</dt><dd className="tabular-nums">{formatRand(o.money.refunded)}</dd></div>}
                   {o.money.discount > 0 && <div className="flex justify-between"><dt className="text-logo-slate">Discounts (you fund {formatRand(o.money.discountFundedByVendor)})</dt><dd className="tabular-nums">{formatRand(o.money.discount)}</dd></div>}
-                  <div className="flex justify-between"><dt className="text-logo-slate">Commission</dt><dd className="tabular-nums">-{formatRand(o.money.commission)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-logo-slate">Commission</dt><dd className="tabular-nums">{formatDeduction(o.money.commission)}</dd></div>
                   {o.money.vatIncluded > 0 && <div className="flex justify-between"><dt className="text-logo-slate">VAT included</dt><dd className="tabular-nums">{formatRand(o.money.vatIncluded)}</dd></div>}
                   <div className="flex justify-between pt-xs border-t border-border font-title text-body-medium"><dt>Your amount</dt><dd className="tabular-nums">{formatRand(o.money.vendorAmount)}</dd></div>
                 </dl>

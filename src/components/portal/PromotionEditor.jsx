@@ -4,7 +4,7 @@ import Button from '../ui/Button';
 import Field from '../ui/Field';
 import Icon from '../ui/Icon';
 import Modal from '../ui/Modal';
-import { formatRand } from '../../utils/format';
+import { formatRand, saInputToIso, toSaInput } from '../../utils/format';
 
 const TYPES = [
   { value: 'TODAYS_DEAL', label: "Today's Deal" },
@@ -12,12 +12,7 @@ const TYPES = [
   { value: 'SPECIAL_OFFER', label: 'Special Offer' },
 ];
 
-/** `YYYY-MM-DDTHH:mm` in the browser's time zone, for <input type="datetime-local">. */
-const localInput = (iso) => {
-  const d = iso ? new Date(iso) : new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+const localInput = (iso) => toSaInput(iso);
 
 /**
  * Create or edit a promotion. Vendors pick from their own live products and always fund the
@@ -46,6 +41,7 @@ export default function PromotionEditor({ open, onClose, initial, admin = false,
   };
   const add = (p) => {
     if (form.items.some((i) => i.productId === p.id)) return;
+    setErrors((e) => { const { items: _items, ...rest } = e; return rest; });
     setForm((f) => ({ ...f, items: [...f.items, { productId: p.id, name: p.name, normalPrice: p.price, promoPrice: '', stockLimit: '' }] }));
   };
   const patchItem = (id, k, v) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.productId === id ? { ...i, [k]: v } : i)) }));
@@ -55,15 +51,15 @@ export default function PromotionEditor({ open, onClose, initial, admin = false,
     const errs = {};
     if (form.title.trim().length < 3) errs.title = 'Enter a title (at least 3 characters).';
     if (!form.items.length) errs.items = 'Add at least one product.';
-    if (new Date(form.endsAt) <= new Date(form.startsAt)) errs.endsAt = 'The end must be after the start.';
-    if (form.type === 'ONE_DAY_ONLY' && new Date(form.endsAt) - new Date(form.startsAt) > 86400000) errs.endsAt = 'One Day Only can last 24 hours at most.';
+    if (saInputToIso(form.endsAt) <= saInputToIso(form.startsAt)) errs.endsAt = 'The end must be after the start.';
+    if (form.type === 'ONE_DAY_ONLY' && new Date(saInputToIso(form.endsAt)) - new Date(saInputToIso(form.startsAt)) > 86400000) errs.endsAt = 'One Day Only can last 24 hours at most.';
     form.items.forEach((i) => { if (!(Number(i.promoPrice) > 0) || Number(i.promoPrice) >= i.normalPrice) errs[`item-${i.productId}`] = `Price must be below ${formatRand(i.normalPrice)}.`; });
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     const body = {
       type: form.type, title: form.title.trim(), description: form.description.trim() || undefined,
-      startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(), active: form.active,
+      startsAt: saInputToIso(form.startsAt), endsAt: saInputToIso(form.endsAt), active: form.active,
       ...(admin ? { fundedBy: form.fundedBy } : {}),
       items: form.items.map((i) => ({ productId: i.productId, promoPrice: Number(i.promoPrice), stockLimit: i.stockLimit === '' ? null : Number(i.stockLimit) })),
     };
@@ -77,12 +73,12 @@ export default function PromotionEditor({ open, onClose, initial, admin = false,
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={initial ? 'Edit promotion' : 'New promotion'} size="lg">
+    <Modal open={open} onClose={onClose} title={initial ? 'Edit promotion' : 'New promotion'} size="lg" padded={false}>
       <form onSubmit={submit} noValidate className="p-xl grid grid-cols-1 sm:grid-cols-2 gap-lg">
         <Field as="select" label="Type" value={form.type} onChange={set('type')}>{TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Field>
         <Field label="Title" value={form.title} onChange={set('title')} error={errors.title} required />
-        <Field label="Starts" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
-        <Field label="Ends" type="datetime-local" value={form.endsAt} onChange={set('endsAt')} error={errors.endsAt} />
+        <Field label="Starts (South African time)" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
+        <Field label="Ends (South African time)" type="datetime-local" value={form.endsAt} onChange={set('endsAt')} error={errors.endsAt} />
         {admin && (
           <Field as="select" label="Who pays for the discount" value={form.fundedBy} onChange={set('fundedBy')}>
             <option value="MARTIFY">Martify</option><option value="VENDOR">Vendor</option><option value="SHARED">Shared</option>

@@ -14,9 +14,10 @@ import { StatusHistory } from '../../components/ecommerce/OrderParcels';
 import { shopApi } from '../../services/shopApi';
 import { getVendors } from '../../services/adminLive';
 import { PAYMENT_LABELS, paymentTone, statusTone } from '../../utils/status';
+import { paymentRepeatsStatus } from '../../components/ecommerce/OrderBadges';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { formatDateTime, formatRand } from '../../utils/format';
+import { formatDateTime, formatRand, formatDeduction } from '../../utils/format';
 
 const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAYMENT_FAILED', 'PAYMENT_CONFIRMED', 'AWAITING_VENDOR_PROCESSING', 'PROCESSING', 'READY_FOR_COURIER_COLLECTION', 'DISPATCHED_TO_RETAIL_POINT', 'READY_FOR_COLLECTION', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'];
 const label = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll('_', ' ');
@@ -103,7 +104,7 @@ export default function AdminOrdersPage() {
     { key: 'c', header: 'Customer', render: (o) => <>{o.customerName}<span className="block font-label text-label text-logo-slate">{o.email}</span></> },
     { key: 'v', header: 'Vendors', render: (o) => o.vendors.join(', ') },
     { key: 's', header: 'Status', render: (o) => <Badge tone={statusTone(o.status)} size="sm">{o.statusLabel}</Badge> },
-    { key: 'p', header: 'Payment', render: (o) => <Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge> },
+    { key: 'p', header: 'Payment', render: (o) => (paymentRepeatsStatus(o.statusLabel, o.paymentState) ? <span className="text-logo-slate">As status</span> : <Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge>) },
     { key: 't', header: 'Total', align: 'right', render: (o) => formatRand(o.total) },
   ];
 
@@ -126,7 +127,7 @@ export default function AdminOrdersPage() {
       </div>
       <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(o) => setOpenNumber(o.orderNumber)} rowKey={(o) => o.orderNumber} empty="No orders match these filters" emptyText="Change or clear the filters." />
 
-      <Modal open={Boolean(openNumber)} onClose={() => setOpenNumber(null)} title={`Order ${openNumber ?? ''}`} size="lg">
+      <Modal open={Boolean(openNumber)} onClose={() => setOpenNumber(null)} title={`Order ${openNumber ?? ''}`} size="lg" padded={false}>
         <div className="p-xl space-y-lg">
           <AsyncState query={detail}>
             {(o) => o && (
@@ -140,9 +141,9 @@ export default function AdminOrdersPage() {
                   </div>
                   <dl className="rounded-md border border-border p-lg space-y-xs">
                     <div className="flex justify-between"><dt className="text-logo-slate">Status</dt><dd><Badge tone={statusTone(o.status)} size="sm">{o.statusLabel}</Badge></dd></div>
-                    <div className="flex justify-between"><dt className="text-logo-slate">Payment</dt><dd><Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge></dd></div>
+                    <div className="flex justify-between"><dt className="text-logo-slate">Payment</dt><dd>{paymentRepeatsStatus(o.statusLabel, o.paymentState) ? <span className="text-logo-slate">As status</span> : <Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge>}</dd></div>
                     <div className="flex justify-between"><dt className="text-logo-slate">Subtotal</dt><dd className="tabular-nums">{formatRand(o.subtotal)}</dd></div>
-                    {o.discount > 0 && <div className="flex justify-between"><dt className="text-logo-slate">Discount {o.couponCode && `(${o.couponCode})`}</dt><dd className="tabular-nums">-{formatRand(o.discount)}</dd></div>}
+                    {o.discount > 0 && <div className="flex justify-between"><dt className="text-logo-slate">Discount {o.couponCode && `(${o.couponCode})`}</dt><dd className="tabular-nums">{formatDeduction(o.discount)}</dd></div>}
                     <div className="flex justify-between"><dt className="text-logo-slate">Delivery</dt><dd className="tabular-nums">{formatRand(o.deliveryFee)}</dd></div>
                     <div className="flex justify-between font-title text-body-medium border-t border-border pt-xs"><dt>Total</dt><dd className="tabular-nums">{formatRand(o.total)}</dd></div>
                     {o.payments.map((p) => <p key={p.reference} className="font-label text-label text-logo-slate">{p.reference} · {p.status} · {p.mode}{p.refunded > 0 && ` · refunded ${formatRand(p.refunded)}`}</p>)}

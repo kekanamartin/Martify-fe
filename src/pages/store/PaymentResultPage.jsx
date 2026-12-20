@@ -33,7 +33,7 @@ export default function PaymentResultPage() {
   const orderNumber = params.get('order');
   const outcome = params.get('outcome');
   const { user, ready } = useAuth();
-  const { refresh } = useCart();
+  const { refresh, removeCoupon } = useCart();
   const { toast } = useToast();
   const [status, setStatus] = useState(null);
   const [order, setOrder] = useState(null);
@@ -56,6 +56,7 @@ export default function PaymentResultPage() {
       if (['PAID', 'FAILED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(s.paymentState)) {
         setTimedOut(false);
         shopApi.order(orderNumber).then(setOrder).catch(() => {});
+        if (s.paymentState !== 'FAILED') removeCoupon();
         refresh();
         return;
       }
@@ -71,7 +72,7 @@ export default function PaymentResultPage() {
       return;
     }
     timer.current = setTimeout(poll, POLL_MS);
-  }, [orderNumber, refresh]);
+  }, [orderNumber, refresh, removeCoupon]);
 
   useEffect(() => {
     if (!user || !orderNumber) return undefined;

@@ -27,7 +27,7 @@ export default function ComparePage() {
     const specLabels = [...new Set(items.flatMap((p) => p.specs.map((s) => s.label)))];
     return [
       { label: 'Price', values: items.map((p) => formatRand(p.price)) },
-      { label: 'Customer rating', values: items.map((p) => `${p.rating.toFixed(1)} (${p.reviewCount})`) },
+      { label: 'Customer rating', values: items.map((p) => (p.reviewCount > 0 ? `${p.rating.toFixed(1)} (${p.reviewCount})` : 'No reviews yet')) },
       { label: 'Vendor', values: items.map((p) => vendorById[p.vendorId]?.name ?? '—') },
       { label: 'Retail Point collection', values: items.map((p) => (p.weightKg <= settings.retailPointMaxWeightKg ? 'Available' : 'Home delivery only')) },
       { label: 'Stock', values: items.map((p) => (p.stock === 0 ? 'Out of stock' : p.stock <= 10 ? `Only ${p.stock} left` : 'In stock')) },
@@ -81,7 +81,7 @@ export default function ComparePage() {
                   </div>
                   <p className="font-label text-label text-logo-slate">{vendorById[p.vendorId]?.name}</p>
                   <Link to={`/product/${p.id}`} className="block font-title text-body-medium sm:text-title-md text-on-surface hover:text-primary mb-xs">{p.name}</Link>
-                  <Rating value={p.rating} className="mb-md" />
+                  <Rating value={p.rating} count={p.reviewCount} className="mb-md" />
                   <Button size="sm" block disabled={p.stock === 0} onClick={() => addItem(p.id)}>Add to cart</Button>
                 </th>
               ))}

@@ -72,7 +72,7 @@ export default function DeliveryAddressesPage() {
           </ul>
         )}
       </AsyncState>
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit address' : 'New address'} size="md">
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit address' : 'New address'} size="md" padded={false}>
         {editing && (
           <div className="p-xl">
             <AddressForm

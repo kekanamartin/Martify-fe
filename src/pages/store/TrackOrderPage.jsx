@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Icon from '../../components/ui/Icon';
 import Skeleton from '../../components/ui/Skeleton';
+import Timeline from '../../components/ops/Timeline';
 import { shopApi } from '../../services/shopApi';
 import { statusTone } from '../../utils/status';
 import { formatDate, formatDateTime } from '../../utils/format';
@@ -91,11 +92,14 @@ export default function TrackOrderPage() {
                 <ul className="space-y-xs mb-md">
                   {p.items.map((it) => <li key={it.name} className="font-body text-body-sm text-on-surface">{it.name} <span className="text-logo-slate">· Qty {it.quantity}</span></li>)}
                 </ul>
-                <ol className="border-l-2 border-border pl-lg space-y-sm">
-                  {[...p.timeline].reverse().map((t, i) => (
-                    <li key={`${t.status}-${t.at}-${i}`} className="font-body text-body-sm"><span className="text-on-surface font-medium">{t.label}</span><span className="text-logo-slate tabular-nums"> · {formatDateTime(t.at)}</span></li>
-                  ))}
-                </ol>
+                {p.status === 'READY_FOR_COLLECTION' && <p className="font-body text-body-sm text-primary mb-md">Your parcel is ready to collect. Your collection code was sent to you by email and SMS. You can also see it when you sign in to your account.</p>}
+                {p.events?.length ? <Timeline events={p.events} /> : (
+                  <ol className="border-l-2 border-border pl-lg space-y-sm">
+                    {[...p.timeline].reverse().map((t, i) => (
+                      <li key={`${t.status}-${t.at}-${i}`} className="font-body text-body-sm"><span className="text-on-surface font-medium">{t.label}</span><span className="text-logo-slate tabular-nums"> · {formatDateTime(t.at)}</span></li>
+                    ))}
+                  </ol>
+                )}
               </section>
             ))}
           </div>

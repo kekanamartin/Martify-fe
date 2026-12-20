@@ -125,7 +125,9 @@ export default function CheckoutPage() {
         couponCode: couponCode ?? undefined,
         acceptTerms: true,
       });
-      // The cart is emptied by the server only once the payment is confirmed. Go to PayFast now.
+      // The coupon is used up by this order, so it leaves the cart now. The cart items stay until the payment is confirmed.
+      cart.removeCoupon();
+      // Go to PayFast now.
       redirectToPayFast(res.redirect);
     } catch (err) {
       setPlacing(false);

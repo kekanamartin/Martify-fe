@@ -69,7 +69,8 @@ export const portals = {
         title: 'Orders & Fulfilment',
         items: [
           { to: '/vendor/orders', icon: 'shopping_cart', label: 'Incoming Orders' },
-          { preview: true, to: '/vendor/send-stock', icon: 'local_shipping', label: 'Warehouse Inbound' },
+          { to: '/vendor/inbound-shipments', icon: 'local_shipping', label: 'Inbound Shipments' },
+          { to: '/vendor/warehouses', icon: 'warehouse', label: 'Martify Warehouses' },
           { to: '/vendor/shipping', icon: 'tune', label: 'Shipping Settings' },
           { preview: true, to: '/vendor/returns', icon: 'assignment_return', label: 'Returns' },
           { to: '/vendor/reviews', icon: 'star', label: 'Customer Reviews' },
@@ -119,12 +120,15 @@ export const portals = {
       {
         title: 'Logistics Network',
         items: [
+          { to: '/admin/logistics', icon: 'monitoring', label: 'Logistics Dashboard' },
           { to: '/admin/warehouses', icon: 'warehouse', label: 'Warehouses' },
           { to: '/admin/distribution-centres', icon: 'hub', label: 'Distribution Centres' },
           { to: '/admin/retail-points', icon: 'storefront', label: 'Retail Points' },
-          { to: '/admin/inventory', icon: 'inventory', label: 'Inventory' },
+          { to: '/admin/transfers', icon: 'swap_horiz', label: 'Stock Transfers' },
+          { to: '/admin/inventory', icon: 'inventory', label: 'Inventory Reports' },
           { to: '/admin/shipments', icon: 'local_shipping', label: 'Shipments' },
-          { to: '/admin/delivery-partners', icon: 'two_wheeler', label: 'Delivery Partners' },
+          { to: '/admin/delivery-partners', icon: 'two_wheeler', label: 'Drivers' },
+          { to: '/admin/shipday', icon: 'api', label: 'Shipday' },
         ],
       },
       {
@@ -158,36 +162,28 @@ export const portals = {
   warehouse: {
     label: 'Warehouse Ops',
     home: '/warehouse',
-    user: { icon: 'warehouse', name: 'Gauteng Warehouse · WH-GP-01' },
+    user: { icon: 'warehouse', name: 'Warehouse' },
     footer: '© 2026 Martify Warehouse Operations',
     sections: [
       {
-        title: 'Operations',
-        items: [
-          { to: '/warehouse', icon: 'dashboard', label: 'Dashboard Overview', end: true },
-          { to: '/warehouse/incoming', icon: 'move_to_inbox', label: 'Incoming Stock' },
-          { to: '/warehouse/receiving', icon: 'qr_code_scanner', label: 'Stock Receiving (Scan)' },
-          { to: '/warehouse/inventory', icon: 'inventory_2', label: 'Inventory' },
-          { to: '/warehouse/allocation', icon: 'assignment_turned_in', label: 'Stock Allocation' },
-          { to: '/warehouse/transfers', icon: 'swap_horiz', label: 'Stock Transfers' },
-        ],
-      },
-      {
         title: 'Fulfilment',
         items: [
-          { to: '/warehouse/picking', icon: 'shopping_basket', label: 'Picking' },
-          { to: '/warehouse/packing', icon: 'package_2', label: 'Packing' },
-          { to: '/warehouse/dispatch', icon: 'local_shipping', label: 'Dispatch' },
-          { to: '/warehouse/returns', icon: 'assignment_return', label: 'Returns & Damaged' },
-          { to: '/warehouse/adjustments', icon: 'tune', label: 'Stock Adjustments' },
-          { to: '/warehouse/scanning', icon: 'barcode_scanner', label: 'Barcode Scanning' },
+          { to: '/warehouse', icon: 'dashboard', label: 'Dashboard', end: true },
+          { to: '/warehouse/picking', icon: 'shopping_basket', label: 'Picking', perm: ['warehouse.fulfil'] },
+          { to: '/warehouse/packing', icon: 'package_2', label: 'Packing', perm: ['warehouse.fulfil'] },
+          { to: '/warehouse/dispatch', icon: 'local_shipping', label: 'Dispatch', perm: ['warehouse.fulfil'] },
+          { to: '/warehouse/manifests', icon: 'list_alt', label: 'Manifests' },
         ],
       },
       {
-        title: 'Team',
+        title: 'Stock',
         items: [
-          { to: '/warehouse/staff', icon: 'badge', label: 'Staff Accounts' },
-          { to: '/warehouse/reports', icon: 'bar_chart', label: 'Reports' },
+          { to: '/warehouse/incoming', icon: 'move_to_inbox', label: 'Inbound Shipments', perm: ['warehouse.inbound', 'warehouse.manage'] },
+          { to: '/warehouse/inventory', icon: 'inventory_2', label: 'Stock & Movements' },
+          { to: '/warehouse/adjustments', icon: 'tune', label: 'Stock Adjustments', perm: ['warehouse.manage'] },
+          { to: '/warehouse/transfers', icon: 'swap_horiz', label: 'Stock Transfers', perm: ['warehouse.manage', 'warehouse.inbound'] },
+          { to: '/warehouse/returns', icon: 'assignment_return', label: 'Returns', perm: ['warehouse.inbound'] },
+          { to: '/warehouse/reports', icon: 'bar_chart', label: 'Reports', perm: ['reports.inventory'] },
         ],
       },
     ],
@@ -196,78 +192,61 @@ export const portals = {
   dc: {
     label: 'Distribution Centre',
     home: '/dc',
-    user: { icon: 'hub', name: 'Johannesburg DC · DC-GP-01' },
+    user: { icon: 'hub', name: 'Distribution Centre' },
     footer: '© 2026 Martify Distribution Centre',
     sections: [
       {
         title: 'Parcel Flow',
         items: [
-          { to: '/dc', icon: 'dashboard', label: 'Dashboard Overview', end: true },
-          { to: '/dc/incoming', icon: 'move_to_inbox', label: 'Incoming Shipments' },
-          { to: '/dc/scanning', icon: 'qr_code_scanner', label: 'Scanning & Sorting' },
-          { to: '/dc/shipment-allocation', icon: 'hub', label: 'Shipment Allocation' },
-          { to: '/dc/route-allocation', icon: 'route', label: 'Retail & Delivery Allocation' },
-          { to: '/dc/manifests', icon: 'local_shipping', label: 'Dispatch Manifests' },
-          { to: '/dc/returns', icon: 'assignment_return', label: 'Returns Sorting' },
+          { to: '/dc', icon: 'dashboard', label: 'Dashboard', end: true },
+          { to: '/dc/incoming', icon: 'move_to_inbox', label: 'Incoming & Scan-in' },
+          { to: '/dc/scanning', icon: 'qr_code_scanner', label: 'Sorting & Allocation' },
+          { to: '/dc/manifests', icon: 'local_shipping', label: 'Manifests' },
         ],
       },
       {
-        title: 'Reports & Team',
+        title: 'Reports',
         items: [
-          { to: '/dc/discrepancies', icon: 'report_problem', label: 'Discrepancy Reports' },
-          { to: '/dc/reports', icon: 'bar_chart', label: 'Performance Reports' },
-          { to: '/dc/staff', icon: 'badge', label: 'Staff Accounts' },
+          { to: '/dc/discrepancies', icon: 'report_problem', label: 'Discrepancies' },
+          { to: '/dc/reports', icon: 'bar_chart', label: 'Performance' },
         ],
       },
     ],
   },
 
   retail: {
-    label: 'Retail Point #04',
+    label: 'Retail Point',
     home: '/retail-point',
-    user: { icon: 'storefront', name: 'Rosebank Corner Store' },
+    user: { icon: 'storefront', name: 'Retail Point' },
     footer: '© 2026 Martify Retail Point Network',
     sections: [
       {
         title: 'Parcels',
         items: [
-          { to: '/retail-point', icon: 'dashboard', label: 'Dashboard Overview', end: true },
-          { to: '/retail-point/incoming', icon: 'move_to_inbox', label: 'Incoming Parcels' },
+          { to: '/retail-point', icon: 'dashboard', label: 'Dashboard', end: true },
+          { to: '/retail-point/incoming', icon: 'move_to_inbox', label: 'Receive Parcels' },
           { to: '/retail-point/ready', icon: 'inventory', label: 'Ready for Collection' },
           { to: '/retail-point/collection', icon: 'qr_code_scanner', label: 'Customer Collection' },
-          { to: '/retail-point/outgoing', icon: 'outbox', label: 'Outgoing Parcels' },
-          { to: '/retail-point/returns', icon: 'assignment_return', label: 'Returns Acceptance' },
+          { to: '/retail-point/outgoing', icon: 'outbox', label: 'To Return' },
+          { to: '/retail-point/returns', icon: 'assignment_return', label: 'Customer Returns' },
         ],
       },
       {
-        title: 'Money & Team',
-        items: [
-          { to: '/retail-point/transactions', icon: 'receipt_long', label: 'Daily Transactions' },
-          { to: '/retail-point/wallet', icon: 'account_balance_wallet', label: 'Wallet & Commissions' },
-          { to: '/retail-point/staff', icon: 'badge', label: 'Staff Accounts' },
-        ],
+        title: 'Fees',
+        items: [{ to: '/retail-point/transactions', icon: 'receipt_long', label: 'Fee Records' }],
       },
     ],
   },
 
   delivery: {
-    label: 'Delivery Partner',
+    label: 'Driver',
     home: '/delivery',
-    headerLinks: [
-      { to: '/delivery/wallet', label: 'Earnings & Wallet' },
-      { to: '/staff/profile', label: 'Profile' },
-    ],
+    headerLinks: [{ to: '/staff/profile', label: 'Profile' }],
     footer: '© 2026 Martify Delivery Network',
     sections: [
       {
         title: 'Today',
-        items: [
-          { to: '/delivery', icon: 'local_shipping', label: 'Assigned Parcels', end: true },
-          { to: '/delivery/parcel', icon: 'qr_code_scanner', label: 'Parcel Detail & Scan' },
-          { to: '/delivery/proof', icon: 'draw', label: 'Proof of Delivery' },
-          { to: '/delivery/failed', icon: 'report_problem', label: 'Failed Delivery Reasons' },
-          { to: '/delivery/wallet', icon: 'account_balance_wallet', label: 'Earnings & Wallet' },
-        ],
+        items: [{ to: '/delivery', icon: 'local_shipping', label: 'My Tasks', end: true }],
       },
     ],
   },

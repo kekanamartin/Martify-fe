@@ -72,7 +72,7 @@ export default function AdminPaymentsPage() {
       </div>
       <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(p) => setOpenId(p.id)} empty="No payments match" emptyText="Change or clear the filters." />
 
-      <Modal open={Boolean(openId)} onClose={() => setOpenId(null)} title="Payment details" size="lg">
+      <Modal open={Boolean(openId)} onClose={() => setOpenId(null)} title="Payment details" size="lg" padded={false}>
         <div className="p-xl space-y-lg">
           <AsyncState query={detail}>
             {(p) => p && (

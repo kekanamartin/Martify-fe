@@ -9,7 +9,7 @@ import { cx } from '../../utils/format';
  * Table for lists that the server filters and pages (`{ items, total, page, pages, pageSize }`).
  * The page owns the filters and the page number; this shows loading, error, empty and the pager.
  */
-export default function ServerTable({ columns, query, onPage, onRowClick, rowKey = (r) => r.id, empty = 'Nothing to show', emptyText, minWidth = 720 }) {
+export default function ServerTable({ columns, query, onPage, onRowClick, rowKey = (r) => r.id, empty = 'Nothing to show', emptyText, minWidth = 720, stack = true }) {
   const { data, loading, error, reload } = query;
   if (error) return <EmptyState icon="cloud_off" title="We could not load this list" action={<Button onClick={reload}>Try again</Button>}>{error.message}</EmptyState>;
   if (loading && !data) return <Skeleton className="h-64" />;
@@ -18,7 +18,21 @@ export default function ServerTable({ columns, query, onPage, onRowClick, rowKey
   const to = Math.min(data.total, data.page * data.pageSize);
   return (
     <div className={cx('space-y-md', loading && 'opacity-70 transition-opacity')} aria-busy={loading}>
-      <div className="bg-surface border border-border rounded-md overflow-x-auto">
+      {stack && (
+        <ul className="md:hidden space-y-md">
+          {data.items.map((r) => (
+            <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx('bg-surface border border-border rounded-md p-lg space-y-xs', onRowClick && 'cursor-pointer active:bg-muted/50')}>
+              {columns.map((c) => (
+                <div key={c.key} className="flex items-start justify-between gap-md font-body text-body-sm">
+                  {c.header && <span className="text-logo-slate shrink-0">{c.header}</span>}
+                  <span className={cx('min-w-0 break-words', c.header ? 'text-right' : 'w-full')}>{c.render ? c.render(r) : r[c.key]}</span>
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={cx('bg-surface border border-border rounded-md overflow-x-auto relative', stack && 'hidden md:block')}>
         <table className="w-full text-left font-body text-body-sm" style={{ minWidth }}>
           <thead className="bg-muted/50 font-label text-label text-logo-slate">
             <tr>{columns.map((c) => <th key={c.key} scope="col" className={cx('px-lg py-md font-normal whitespace-nowrap', c.align === 'right' && 'text-right')}>{c.header || <span className="sr-only">Actions</span>}</th>)}</tr>
@@ -55,4 +69,6 @@ ServerTable.propTypes = {
   empty: PropTypes.string,
   emptyText: PropTypes.string,
   minWidth: PropTypes.number,
+  /** On phones show each row as a card (default). */
+  stack: PropTypes.bool,
 };

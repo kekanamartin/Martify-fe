@@ -159,7 +159,7 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Change password" size="sm">
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Change password" size="sm" padded={false}>
         <form onSubmit={submitPassword} noValidate className="p-xl space-y-lg">
           <PasswordField label="Current password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
           <PasswordField label="New password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} hint="At least 8 characters." />
@@ -168,7 +168,7 @@ export default function ProfilePage() {
         </form>
       </Modal>
 
-      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete your account?" size="sm">
+      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete your account?" size="sm" padded={false}>
         <form onSubmit={requestDeletion} noValidate className="p-xl space-y-lg">
           <p className="font-body text-body-sm text-logo-slate">Your account is deleted after a waiting period. Until then you can cancel the request here. Enter your password to confirm.</p>
           <PasswordField label="Current password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />

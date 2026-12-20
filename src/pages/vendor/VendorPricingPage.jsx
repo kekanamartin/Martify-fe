@@ -29,6 +29,15 @@ export default function VendorPricingPage() {
     setEditor(null);
     query.reload();
   };
+  const start = async (p) => {
+    try {
+      await shopApi.vendorActivatePromotion(p.id);
+      toast('Promotion switched on.');
+      query.reload();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+    }
+  };
   const end = async (p) => {
     try {
       await shopApi.vendorEndPromotion(p.id);
@@ -44,7 +53,7 @@ export default function VendorPricingPage() {
       <AsyncState query={query}>
         {({ items }) => items.length === 0
           ? <EmptyState icon="local_offer" title="No promotions yet" action={<Button onClick={() => setEditor({})}>Create your first promotion</Button>}>Promotions appear on the storefront while they are live.</EmptyState>
-          : <PromotionTable items={items} onEdit={(p) => setEditor({ initial: p })} onEnd={end} />}
+          : <PromotionTable items={items} onEdit={(p) => setEditor({ initial: p })} onEnd={end} onStart={start} />}
       </AsyncState>
       {editor && <PromotionEditor open onClose={() => setEditor(null)} initial={editor.initial} searchProducts={searchProducts} onSave={save} />}
     </PortalPage>

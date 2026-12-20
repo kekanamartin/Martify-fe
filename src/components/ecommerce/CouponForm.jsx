@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Button from '../ui/Button';
 import Icon from '../ui/Icon';
 import { useCart } from '../../context/CartContext';
-import { formatRand } from '../../utils/format';
+import { formatRand, formatDeduction } from '../../utils/format';
 
 /** Coupon code entry. The server checks the code (dates, minimum spend, limits, vendor codes). */
 export default function CouponForm() {
@@ -39,7 +39,7 @@ export default function CouponForm() {
       <div className="flex items-center justify-between gap-md rounded-md bg-muted px-lg py-sm animate-fade-in">
         <p className="flex items-center gap-sm font-body text-body-sm text-on-surface">
           <Icon name="sell" className="text-title-md text-primary" />
-          <span><strong className="font-medium">{coupon.code}</strong> · -{formatRand(totals.discount)}</span>
+          <span><strong className="font-medium">{coupon.code}</strong> saves {formatDeduction(totals.discount).slice(1)}</span>
         </p>
         <button type="button" onClick={removeCoupon} className="font-label text-label text-primary underline decoration-dotted">Remove</button>
       </div>

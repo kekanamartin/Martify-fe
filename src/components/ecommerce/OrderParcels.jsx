@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Icon from '../ui/Icon';
+import Timeline from '../ops/Timeline';
+import CollectionPanel from './CollectionPanel';
 import { ROLE_LABELS, statusTone } from '../../utils/status';
 import { formatDateTime, formatRand } from '../../utils/format';
 
@@ -36,7 +38,7 @@ StatusHistory.propTypes = { history: PropTypes.array, label: PropTypes.string };
  * history, invoice and cancel buttons. Actions are optional so the same card works for the
  * confirmation page and the order detail page.
  */
-export default function OrderParcels({ order, onCancel, onInvoice, cancelling, reviewTo }) {
+export default function OrderParcels({ order, onCancel, onInvoice, cancelling, reviewTo, showCollection = false }) {
   return (
     <div className="space-y-lg">
       {order.parcels.map((p, i) => (
@@ -65,10 +67,18 @@ export default function OrderParcels({ order, onCancel, onInvoice, cancelling, r
             <div className="flex justify-between"><dt className="text-logo-slate">Parcel total (incl. delivery share {formatRand(p.deliveryFee)})</dt><dd className="tabular-nums font-medium">{formatRand(p.total)}</dd></div>
             {p.vatIncluded > 0 && <div className="flex justify-between"><dt className="text-logo-slate">VAT included</dt><dd className="tabular-nums">{formatRand(p.vatIncluded)}</dd></div>}
           </dl>
+          {p.status === 'READY_FOR_COLLECTION' && showCollection && <div className="mb-lg"><CollectionPanel trackingNumber={p.trackingNumber} /></div>}
+          {p.events?.length > 0 && (
+            <div className="mb-lg">
+              <h3 className="font-title text-body-medium text-on-surface mb-md">Tracking</h3>
+              <Timeline events={p.events} />
+            </div>
+          )}
           <StatusHistory history={p.history} />
-          {(p.invoice || p.canCancel) && (
+          {(p.invoice || p.canCancel || ['DELIVERED', 'COLLECTED_BY_CUSTOMER'].includes(p.status)) && (
             <div className="flex flex-wrap gap-sm mt-lg">
               {p.invoice && onInvoice && <Button variant="secondary" size="sm" icon="download" onClick={() => onInvoice(p.invoice)}>Invoice {p.invoice.invoiceNumber}</Button>}
+              {['DELIVERED', 'COLLECTED_BY_CUSTOMER'].includes(p.status) && showCollection && <Button variant="secondary" size="sm" icon="assignment_return" to={`/account/returns/new?parcel=${encodeURIComponent(p.subOrderNumber)}`}>Return an item</Button>}
               {p.canCancel && onCancel && <Button variant="secondary" size="sm" icon="cancel" loading={cancelling === p.id} onClick={() => onCancel(p)}>Cancel this parcel</Button>}
             </div>
           )}
@@ -84,4 +94,5 @@ OrderParcels.propTypes = {
   onInvoice: PropTypes.func,
   cancelling: PropTypes.string,
   reviewTo: PropTypes.string,
+  showCollection: PropTypes.bool,
 };

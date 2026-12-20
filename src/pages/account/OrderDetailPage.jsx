@@ -4,15 +4,14 @@ import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import AccountPage from '../../components/portal/PortalPage';
 import AsyncState from '../../components/ui/AsyncState';
-import Badge from '../../components/ui/Badge';
+import OrderBadges from '../../components/ecommerce/OrderBadges';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import OrderParcels, { StatusHistory } from '../../components/ecommerce/OrderParcels';
 import ReasonModal from '../../components/portal/ReasonModal';
 import { redirectToPayFast, shopApi } from '../../services/shopApi';
-import { PAYMENT_LABELS, paymentTone, statusTone } from '../../utils/status';
 import { useToast } from '../../context/ToastContext';
-import { formatDateTime, formatRand } from '../../utils/format';
+import { formatDateTime, formatRand, formatDeduction } from '../../utils/format';
 
 /** Account › Order detail: master order, payment, parcels with status history, cancel and invoice download. */
 export default function OrderDetailPage() {
@@ -66,7 +65,7 @@ export default function OrderDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-md">
                 <div className="space-y-xs">
                   <p className="font-body text-body-sm text-logo-slate">Placed {formatDateTime(order.placedAt)}{order.paidAt && <> · Paid {formatDateTime(order.paidAt)}</>}</p>
-                  <div className="flex flex-wrap gap-xs"><Badge tone={statusTone(order.status)}>{order.statusLabel}</Badge><Badge tone={paymentTone(order.paymentState)}>{PAYMENT_LABELS[order.paymentState]}</Badge></div>
+                  <OrderBadges status={order.status} statusLabel={order.statusLabel} paymentState={order.paymentState} />
                 </div>
                 <div className="flex flex-wrap gap-sm">
                   {order.canPay && <Button icon="lock" onClick={payAgain}>Pay now</Button>}
@@ -91,7 +90,7 @@ export default function OrderDetailPage() {
                 </div>
                 <dl className="rounded-md border border-border p-lg font-body text-body-sm space-y-xs">
                   <div className="flex justify-between"><dt className="text-logo-slate">Subtotal</dt><dd className="tabular-nums">{formatRand(order.subtotal)}</dd></div>
-                  {order.discount > 0 && <div className="flex justify-between text-success"><dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt><dd className="tabular-nums">-{formatRand(order.discount)}</dd></div>}
+                  {order.discount > 0 && <div className="flex justify-between text-success"><dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt><dd className="tabular-nums">{formatDeduction(order.discount)}</dd></div>}
                   <div className="flex justify-between"><dt className="text-logo-slate">{order.deliveryMethod === 'RETAIL_POINT' ? 'Retail Point collection' : 'Home delivery'}</dt><dd className="tabular-nums">{order.deliveryFee ? formatRand(order.deliveryFee) : 'Free'}</dd></div>
                   {order.vatIncluded > 0 && <div className="flex justify-between"><dt className="text-logo-slate">VAT included</dt><dd className="tabular-nums">{formatRand(order.vatIncluded)}</dd></div>}
                   <div className="flex justify-between pt-xs border-t border-border font-title text-body-medium"><dt>Total</dt><dd className="tabular-nums">{formatRand(order.total)}</dd></div>
@@ -99,7 +98,7 @@ export default function OrderDetailPage() {
                 </dl>
               </div>
 
-              <OrderParcels order={order} onCancel={setCancelTarget} onInvoice={download} cancelling={busy ? cancelTarget?.id : null} reviewTo="/account/reviews" />
+              <OrderParcels order={order} onCancel={setCancelTarget} onInvoice={download} cancelling={busy ? cancelTarget?.id : null} reviewTo="/account/reviews" showCollection />
 
               {order.refunds.length > 0 && (
                 <section className="bg-surface border border-border rounded-md p-lg">

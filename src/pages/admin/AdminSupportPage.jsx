@@ -12,7 +12,7 @@ import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import Tabs from '../../components/ui/Tabs';
 import { shopApi } from '../../services/shopApi';
-import { TICKET_STATUS } from '../../utils/status';
+import { ADMIN_TICKET_STATUS } from '../../utils/status';
 import { useToast } from '../../context/ToastContext';
 import { cx, formatDateTime } from '../../utils/format';
 
@@ -49,16 +49,13 @@ export default function AdminSupportPage() {
       setBusy(false);
     }
   };
-  const closeOnly = async () => {
-    try { await shopApi.adminCloseTicket(openRef); toast('Ticket closed.'); afterChange(); } catch (err) { toast(err.message, { tone: 'error' }); }
-  };
 
   const counts = query.data?.counts ?? {};
   const columns = [
     { key: 'r', header: 'Ticket', render: (t) => <><span className="font-medium">{t.reference}</span><span className="block font-label text-label text-logo-slate">{t.category}</span></> },
     { key: 's', header: 'Subject', render: (t) => <>{t.subject}{t.orderNumber && <span className="block font-label text-label text-logo-slate">Order {t.orderNumber}</span>}</> },
     { key: 'c', header: 'Customer', render: (t) => <>{t.customer.name}<span className="block font-label text-label text-logo-slate">{t.customer.email}</span></> },
-    { key: 'st', header: 'Status', render: (t) => <Badge tone={TICKET_STATUS[t.status].tone} size="sm">{TICKET_STATUS[t.status].label}</Badge> },
+    { key: 'st', header: 'Status', render: (t) => <Badge tone={ADMIN_TICKET_STATUS[t.status].tone} size="sm">{ADMIN_TICKET_STATUS[t.status].label}</Badge> },
     { key: 'u', header: 'Updated', render: (t) => formatDateTime(t.updatedAt) },
   ];
 
@@ -70,14 +67,14 @@ export default function AdminSupportPage() {
       </div>
       <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(t) => setOpenRef(t.reference)} empty="No tickets" emptyText="Tickets customers create will show up here." />
 
-      <Modal open={Boolean(openRef)} onClose={() => setOpenRef(null)} title={`Ticket ${openRef ?? ''}`} size="lg">
+      <Modal open={Boolean(openRef)} onClose={() => setOpenRef(null)} title={`Ticket ${openRef ?? ''}`} size="lg" padded={false}>
         <div className="p-xl space-y-lg">
           <AsyncState query={detail}>
             {(t) => t && (
               <>
                 <div className="flex flex-wrap justify-between gap-md">
                   <div><p className="font-title text-body-medium">{t.subject}</p><p className="font-label text-label text-logo-slate">{t.customer.name} · {t.customer.email} · {t.category}{t.orderNumber && ` · Order ${t.orderNumber}`}</p></div>
-                  <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>
+                  <Badge tone={ADMIN_TICKET_STATUS[t.status].tone}>{ADMIN_TICKET_STATUS[t.status].label}</Badge>
                 </div>
                 <ol className="space-y-md max-h-72 overflow-y-auto">
                   {t.messages.map((m) => <li key={m.id} className={cx('max-w-[90%] rounded-md p-md font-body text-body-sm', m.from === 'staff' ? 'ml-auto bg-primary text-on-primary' : 'bg-muted text-on-surface')}><p className="font-label text-label opacity-80 mb-xs">{m.author} · {formatDateTime(m.createdAt)}</p><p className="whitespace-pre-line">{m.body}</p></li>)}
@@ -86,7 +83,7 @@ export default function AdminSupportPage() {
                   <form onSubmit={reply} noValidate className="space-y-md">
                     <Field as="textarea" rows={4} label="Reply to the customer" value={body} onChange={(e) => setBody(e.target.value)} error={error} />
                     <Checkbox label="Close the ticket after sending" checked={close} onChange={(e) => setClose(e.target.checked)} />
-                    <div className="flex justify-between gap-sm"><Button variant="ghost" onClick={closeOnly}>Close without reply</Button><Button type="submit" loading={busy} disabled={!body.trim()}>Send reply</Button></div>
+                    <div className="flex justify-between gap-sm"><Button variant="ghost" onClick={() => setOpenRef(null)}>Cancel</Button><Button type="submit" loading={busy} disabled={!body.trim()}>Send reply</Button></div>
                   </form>
                 )}
               </>

@@ -80,7 +80,7 @@ export default function DataTable({ columns, rows = [], loading = false, searchT
       ) : list.length === 0 ? (
         <EmptyState icon="search_off" title={q ? 'No matches' : empty} />
       ) : (
-        <div className="bg-surface border border-border rounded-md overflow-x-auto">
+        <div className="bg-surface border border-border rounded-md overflow-x-auto relative">
           <table className="w-full text-left font-body text-body-sm" style={{ minWidth }}>
             <thead className="bg-muted/50 font-label text-label text-logo-slate">
               <tr>

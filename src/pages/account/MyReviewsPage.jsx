@@ -95,7 +95,7 @@ export default function MyReviewsPage() {
           </>
         )}
       </AsyncState>
-      <Modal open={Boolean(target)} onClose={() => setTarget(null)} title={target ? `Review ${target.name}` : 'Review'} size="sm">
+      <Modal open={Boolean(target)} onClose={() => setTarget(null)} title={target ? `Review ${target.name}` : 'Review'} size="sm" padded={false}>
         <form onSubmit={submit} noValidate className="p-xl space-y-lg">
           <div>
             <StarInput value={form.rating} onChange={(rating) => setForm((f) => ({ ...f, rating }))} />

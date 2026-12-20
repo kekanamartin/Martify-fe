@@ -7,7 +7,7 @@ import { PortalContext } from './PortalContext';
 import PageLoader from './PageLoader';
 import ScrollToTop from './ScrollToTop';
 import { portals } from '../../app/portals';
-import { PORTAL_ACCESS, can, homeFor } from '../../app/access';
+import { ADMIN_ITEM_ACCESS, PORTAL_ACCESS, STAFF_PAGE_ACCESS, can, homeFor, pageAccessFor } from '../../app/access';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../ui/Button';
 
@@ -49,7 +49,9 @@ export default function PortalLayout({ portalKey }) {
 
   if (!ready) return <PageLoader />;
   if (!user) return <Navigate to={portalKey === 'vendor' ? '/login' : '/staff/login'} replace state={{ from: pathname }} />;
-  const allowed = can(user, PORTAL_ACCESS[portalKey]);
+  const portalAllowed = can(user, PORTAL_ACCESS[portalKey]);
+  // Inside the admin portal each page also needs its own permission (a Finance Admin opening /admin/products gets the neutral page).
+  const allowed = portalAllowed && can(user, pageAccessFor(portalKey === 'admin' ? ADMIN_ITEM_ACCESS : STAFF_PAGE_ACCESS, pathname));
   // A vendor waiting for approval can only see the application status and the business profile.
   if (allowed && portalKey === 'vendor' && user.vendor?.status !== 'APPROVED' && pathname !== '/vendor/profile') {
     return <Navigate to="/vendor/pending" replace />;
@@ -57,7 +59,7 @@ export default function PortalLayout({ portalKey }) {
 
   // Someone without access (for example a customer opening /admin) gets a neutral bar:
   // no portal name, role badge or portal links.
-  const chrome = allowed ? portal : { home: '/', label: null, headerLinks: null, user: null, footer: null, footerLink: null };
+  const chrome = portalAllowed ? portal : { home: '/', label: null, headerLinks: null, user: null, footer: null, footerLink: null };
 
   return (
     <PortalContext.Provider value={portal}>
@@ -87,7 +89,7 @@ export default function PortalLayout({ portalKey }) {
                 <Icon name="logout" className="text-title-md" />
                 <span className="hidden sm:inline">Sign out</span>
               </button>
-              {allowed && !chrome.user && !chrome.headerLinks && (
+              {portalAllowed && !chrome.user && !chrome.headerLinks && (
                 <Link to={chrome.home} className="font-navigation text-navigation text-border hover:text-on-secondary">Dashboard Overview</Link>
               )}
             </div>
@@ -109,7 +111,7 @@ export default function PortalLayout({ portalKey }) {
             <p>{chrome.footer ?? '© 2026 Martify Platform'}</p>
             <div className="flex items-center gap-lg">
               {chrome.footerLink && <Link to={chrome.footerLink.to} className="hover:text-on-secondary">{chrome.footerLink.label}</Link>}
-              {allowed && <Link to="/staff/notifications" className="hover:text-on-secondary">Notifications</Link>}
+              {portalAllowed && <Link to="/staff/notifications" className="hover:text-on-secondary">Notifications</Link>}
               <Link to="/" className="hover:text-on-secondary">Public store</Link>
             </div>
           </div>

@@ -6,7 +6,7 @@ import { formatDateTime, formatRand } from '../../utils/format';
 const STATE = { live: ['success', 'Live'], scheduled: ['info', 'Scheduled'], ended: ['outline', 'Ended'], inactive: ['danger', 'Switched off'] };
 
 /** List of promotions with state, dates, prices and Edit / Switch off buttons. */
-export default function PromotionTable({ items, onEdit, onEnd, showVendor = false }) {
+export default function PromotionTable({ items, onEdit, onEnd, onStart, showVendor = false }) {
   return (
     <ul className="space-y-md">
       {items.map((p) => {
@@ -25,9 +25,10 @@ export default function PromotionTable({ items, onEdit, onEnd, showVendor = fals
                 <li key={i.productId} className="flex flex-wrap justify-between gap-md"><span>{i.name}</span><span className="tabular-nums"><span className="text-logo-slate line-through mr-sm">{formatRand(i.normalPrice)}</span>{formatRand(i.promoPrice)}{i.stockLimit ? ` · ${i.sold}/${i.stockLimit} sold` : ` · ${i.sold} sold`}</span></li>
               ))}
             </ul>
-            <div className="flex gap-sm">
+            <div className="flex flex-wrap gap-sm">
               <Button size="sm" variant="secondary" icon="edit" onClick={() => onEdit(p)}>Edit</Button>
               {p.state !== 'inactive' && p.state !== 'ended' && <Button size="sm" variant="ghost" icon="power_settings_new" onClick={() => onEnd(p)}>Switch off</Button>}
+              {p.state === 'inactive' && onStart && <Button size="sm" variant="ghost" icon="power_settings_new" onClick={() => onStart(p)}>Switch on</Button>}
             </div>
           </li>
         );
@@ -36,4 +37,4 @@ export default function PromotionTable({ items, onEdit, onEnd, showVendor = fals
   );
 }
 
-PromotionTable.propTypes = { items: PropTypes.array.isRequired, onEdit: PropTypes.func.isRequired, onEnd: PropTypes.func.isRequired, showVendor: PropTypes.bool };
+PromotionTable.propTypes = { items: PropTypes.array.isRequired, onEdit: PropTypes.func.isRequired, onEnd: PropTypes.func.isRequired, onStart: PropTypes.func, showVendor: PropTypes.bool };

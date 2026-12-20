@@ -125,11 +125,15 @@ export default function ProductDetailPage() {
                 </div>
                 <h1 className="font-display text-hero-display-mobile sm:text-section-display text-on-surface mb-sm">{product.name}</h1>
                 <div className="flex flex-wrap items-center gap-sm font-body text-body-sm text-logo-slate">
-                  <Rating value={product.rating} showStars />
-                  <button type="button" onClick={() => { setTab('reviews'); document.getElementById('details')?.scrollIntoView({ behavior: 'smooth' }); }} className="underline decoration-dotted hover:text-primary tabular-nums">
-                    {product.reviewCount} {product.reviewCount === 1 ? 'review' : 'reviews'}
-                  </button>
-                  <span aria-hidden="true">·</span>
+                  {product.reviewCount > 0 && (
+                    <>
+                      <Rating value={product.rating} showStars />
+                      <button type="button" onClick={() => { setTab('reviews'); document.getElementById('details')?.scrollIntoView({ behavior: 'smooth' }); }} className="underline decoration-dotted hover:text-primary tabular-nums">
+                        {product.reviewCount} {product.reviewCount === 1 ? 'review' : 'reviews'}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   {product.stock === 0 ? <span className="text-error">Out of stock</span> : lowStock ? <span className="text-tertiary">Only {product.stock} left</span> : <span className="text-primary">In stock</span>}
                 </div>
               </div>
@@ -215,7 +219,7 @@ export default function ProductDetailPage() {
               tabs={[
                 { value: 'overview', label: 'Overview' },
                 { value: 'specs', label: 'Technical specifications' },
-                { value: 'reviews', label: `Reviews (${product.reviewCount})` },
+                { value: 'reviews', label: product.reviewCount > 0 ? `Reviews (${product.reviewCount})` : 'Reviews' },
                 { value: 'delivery', label: 'Delivery & returns' },
               ]}
               className="mb-xl"

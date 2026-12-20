@@ -13,15 +13,13 @@ import { useSaved } from '../../context/SavedContext';
 import { statusTone } from '../../utils/status';
 import { formatDate, formatRand } from '../../utils/format';
 
-const FINISHED = ['DELIVERED', 'COLLECTED_BY_CUSTOMER', 'CANCELLED', 'REFUNDED', 'PAYMENT_FAILED', 'RETURNED', 'PARTIALLY_RETURNED'];
-
 /** Account dashboard: real counts and recent orders. A new customer sees zeros and empty states. */
 export default function AccountDashboardPage() {
   usePageTitle('My Account');
   const { user } = useAuth();
   const { wishlistCount } = useSaved();
   const query = useAsync(async () => {
-    const [orders, tickets, notes] = await Promise.all([shopApi.orders({ pageSize: 50 }), shopApi.tickets(), shopApi.notifications({ pageSize: 1 })]);
+    const [orders, tickets, notes] = await Promise.all([shopApi.orders({ pageSize: 4 }), shopApi.tickets(), shopApi.notifications({ pageSize: 1 })]);
     return { orders, tickets: tickets.items, unread: notes.unread };
   }, []);
 
@@ -33,13 +31,13 @@ export default function AccountDashboardPage() {
     >
       <AsyncState query={query} rows={4}>
         {(data) => {
-          const active = data.orders.items.filter((o) => !FINISHED.includes(o.status) && o.paymentState === 'PAID');
+          const active = data.orders.counts?.active ?? 0;
           const openTickets = data.tickets.filter((t) => t.status !== 'CLOSED').length;
           const recent = data.orders.items.slice(0, 4);
           return (
             <>
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-md sm:gap-lg">
-                <StatCard index={0} icon="package_2" label="Active orders" value={active.length} hint={`${data.orders.total} ${data.orders.total === 1 ? 'order' : 'orders'} in total`} to="/account/orders" />
+                <StatCard index={0} icon="package_2" label="Active orders" value={active} hint={`${data.orders.counts?.all ?? data.orders.total} ${(data.orders.counts?.all ?? data.orders.total) === 1 ? 'order' : 'orders'} in total`} to="/account/orders" />
                 <StatCard index={1} icon="favorite" label="Saved products" value={wishlistCount} hint="In your wishlist" to="/account/wishlist" />
                 <StatCard index={2} icon="support_agent" label="Open tickets" value={openTickets} hint={data.tickets.length ? `${data.tickets.length} in total` : 'No tickets yet'} to="/account/tickets" />
                 <StatCard index={3} icon="notifications" label="Unread notifications" value={data.unread} hint="Order and support updates" to="/account/notifications" />

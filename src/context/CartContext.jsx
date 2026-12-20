@@ -230,6 +230,32 @@ export function CartProvider({ children }) {
     [customerId, totals.items, refresh, saveGuest, toast],
   );
 
+  /** Changes the option (variant) of a line, for example when a product was added without choosing a colour. */
+  const changeOption = useCallback(
+    async (key, variantId) => {
+      const line = totals.items.find((l) => l.key === key);
+      if (!line) return;
+      try {
+        if (customerId) {
+          await shopApi.setCartOption(line.id, variantId);
+        } else {
+          const from = { productId: line.productId, variantId: line.variantId ?? null };
+          const to = { productId: line.productId, variantId };
+          const current = guestRef.current;
+          const mine = current.find((l) => sameLine(l, from));
+          const other = current.find((l) => sameLine(l, to));
+          const merged = { ...to, quantity: Math.min(99, (mine?.quantity ?? line.quantity) + (other?.quantity ?? 0)) };
+          saveGuest([...current.filter((l) => !sameLine(l, from) && !sameLine(l, to)), merged]);
+        }
+        await refresh();
+      } catch (err) {
+        toast(err.message, { tone: 'error' });
+        refresh();
+      }
+    },
+    [customerId, totals.items, refresh, saveGuest, toast],
+  );
+
   const removeItem = useCallback(
     async (key) => {
       const line = findLine(key);
@@ -308,6 +334,7 @@ export function CartProvider({ children }) {
       removeCoupon,
       addItem,
       updateQty,
+      changeOption,
       removeItem,
       clear,
       refresh,
@@ -317,7 +344,7 @@ export function CartProvider({ children }) {
       setDrawerOpen,
       pulse,
     }),
-    [totals, itemCount, loading, error, isCustomer, method, setMethod, couponCode, applyCoupon, removeCoupon, addItem, updateQty, removeItem, clear, refresh, priceChanges, dismissPriceChange, drawerOpen, pulse],
+    [totals, itemCount, loading, error, isCustomer, method, setMethod, couponCode, applyCoupon, removeCoupon, addItem, updateQty, changeOption, removeItem, clear, refresh, priceChanges, dismissPriceChange, drawerOpen, pulse],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -8,7 +8,7 @@ import EmptyState from '../ui/EmptyState';
 import Field from '../ui/Field';
 import StatCard from './StatCard';
 import ColumnChart from './ColumnChart';
-import { formatRand } from '../../utils/format';
+import { formatRand, plural } from '../../utils/format';
 
 const GROUPS = [
   { value: 'day', label: 'By day' },
@@ -54,7 +54,7 @@ export default function SalesReport({ load, downloadCsv, showVendor = false, ven
           return (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-md sm:gap-lg">
-                <StatCard index={0} icon="payments" label="Net sales" value={formatRand(t.netSales)} hint={`${t.orders} ${t.orders === 1 ? 'parcel' : 'parcels'} · ${t.units} units`} />
+                <StatCard index={0} icon="payments" label="Net sales" value={formatRand(t.netSales)} hint={`${plural(t.orders, 'order')}, ${plural(t.parcels, 'parcel')}, ${plural(t.units, 'unit')}`} />
                 <StatCard index={1} icon="sell" label="Coupon discounts" value={formatRand(t.discounts)} hint={`Gross ${formatRand(t.grossSales)}`} />
                 <StatCard index={2} icon="receipt_long" label="VAT included" value={formatRand(t.vatIncluded)} hint="VAT-registered vendors only" />
                 {showCommission ? <StatCard index={3} icon="percent" label="Commission" value={formatRand(t.commission)} hint={`Vendor earnings ${formatRand(t.vendorEarnings)}`} /> : <StatCard index={3} icon="account_balance_wallet" label="Your earnings" value={formatRand(t.vendorEarnings)} hint={`After commission ${formatRand(t.commission)}`} />}
@@ -66,7 +66,7 @@ export default function SalesReport({ load, downloadCsv, showVendor = false, ven
                 <div className="bg-surface border border-border rounded-md overflow-x-auto">
                   <table className="w-full text-left font-body text-body-sm" style={{ minWidth: 640 }}>
                     <thead className="bg-muted/50 font-label text-label text-logo-slate"><tr>
-                      <th className="px-lg py-md font-normal">Group</th><th className="px-lg py-md font-normal text-right">Parcels</th><th className="px-lg py-md font-normal text-right">Units</th>
+                      <th className="px-lg py-md font-normal">Group</th><th className="px-lg py-md font-normal text-right">Orders</th><th className="px-lg py-md font-normal text-right">Parcels</th><th className="px-lg py-md font-normal text-right">Units</th>
                       <th className="px-lg py-md font-normal text-right">Gross</th><th className="px-lg py-md font-normal text-right">Discounts</th><th className="px-lg py-md font-normal text-right">Net</th>
                       <th className="px-lg py-md font-normal text-right">VAT incl.</th>{showCommission && <th className="px-lg py-md font-normal text-right">Commission</th>}<th className="px-lg py-md font-normal text-right">Earnings</th>
                     </tr></thead>
@@ -74,7 +74,7 @@ export default function SalesReport({ load, downloadCsv, showVendor = false, ven
                       {r.rows.map((x) => (
                         <tr key={x.key}>
                           <td className="px-lg py-md">{x.label}</td>
-                          {[x.orders, x.units].map((v, i) => <td key={i} className="px-lg py-md text-right tabular-nums">{v}</td>)}
+                          {[x.orders, x.parcels, x.units].map((v, i) => <td key={i} className="px-lg py-md text-right tabular-nums">{v}</td>)}
                           {[x.grossSales, x.discounts, x.netSales, x.vatIncluded].map((v, i) => <td key={i} className="px-lg py-md text-right tabular-nums">{formatRand(v)}</td>)}
                           {showCommission && <td className="px-lg py-md text-right tabular-nums">{formatRand(x.commission)}</td>}
                           <td className="px-lg py-md text-right tabular-nums">{formatRand(x.vendorEarnings)}</td>

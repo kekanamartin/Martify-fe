@@ -217,7 +217,7 @@ export default function HomePage() {
               </div>
               <div className="p-lg">
                 <p className="font-title text-title-md text-on-surface group-hover:text-primary">{v.name}</p>
-                <p className="font-label text-label text-logo-slate mt-xs">{v.city}, {v.province} · ★ {v.rating}</p>
+                <p className="font-label text-label text-logo-slate mt-xs">{v.city}, {v.province}{v.rating > 0 && v.reviewCount > 0 ? <> · ★ {Number(v.rating).toFixed(1)}</> : null}</p>
                 <p className="font-body text-body-sm text-logo-slate mt-sm line-clamp-2">{v.tagline}</p>
               </div>
             </Link>

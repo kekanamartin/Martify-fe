@@ -57,6 +57,7 @@ export default function CartPage() {
 
   const rpAllowed = totals.deliveryOptions.retailPoint.available;
   const checkoutTo = isCustomer ? '/checkout' : '/login';
+  const missingOptions = totals.items.filter((l) => l.needsOption);
 
   return (
     <main className="flex-1 max-w-7xl w-full mx-auto px-lg sm:px-xl py-xl lg:py-2xl">
@@ -108,8 +109,9 @@ export default function CartPage() {
           </fieldset>
           <CouponForm />
           <OrderSummary totals={totals} />
-          {totals.problems.length > 0 && <p role="alert" className="font-label text-label text-error">Fix the items marked above to continue.</p>}
-          <Button to={checkoutTo} state={isCustomer ? undefined : { from: '/checkout' }} block size="lg" icon="lock" disabled={!totals.canCheckout && isCustomer}>{isCustomer ? 'Proceed to checkout' : 'Sign in to check out'}</Button>
+          {missingOptions.length > 0 && <p role="alert" className="font-label text-label text-error">Choose an option for {missingOptions.map((l) => `“${l.name}”`).join(', ')} before you check out.</p>}
+          {totals.problems.length > 0 && missingOptions.length === 0 && <p role="alert" className="font-label text-label text-error">Fix the items marked above to continue.</p>}
+          <Button to={checkoutTo} state={isCustomer ? undefined : { from: '/checkout' }} block size="lg" icon="lock" disabled={missingOptions.length > 0 || (!totals.canCheckout && isCustomer)}>{isCustomer ? 'Proceed to checkout' : 'Sign in to check out'}</Button>
           <p className="text-center font-label text-label text-logo-slate">Secure payment with PayFast · Card, Instant EFT or Capitec Pay</p>
         </aside>
       </div>

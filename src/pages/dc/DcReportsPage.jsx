@@ -1,36 +1,36 @@
+import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import PortalPage from '../../components/portal/PortalPage';
 import StatCard from '../../components/portal/StatCard';
-import ColumnChart from '../../components/portal/ColumnChart';
-import Button from '../../components/ui/Button';
-import Skeleton from '../../components/ui/Skeleton';
-import { getDcReport } from '../../services/opsApi';
-import { downloadCsv } from '../../utils/csv';
+import AsyncState from '../../components/ui/AsyncState';
+import Field from '../../components/ui/Field';
+import { dc } from '../../services/logisticsApi';
 
-/** DC performance reports (Stitch "DC Sortation & SLA Performance Reports"). Targets are not set yet, so only actuals are shown. */
+const nice = (v) => (v === null || v === undefined ? '–' : typeof v === 'number' ? v.toLocaleString('en-ZA') : String(v));
+
+/** Simple performance figures for this centre. */
 export default function DcReportsPage() {
-  usePageTitle('DC Reports');
-  const { data } = useAsync(() => getDcReport(), []);
-  const k = data?.kpis;
+  usePageTitle('Performance');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const query = useAsync(() => dc.performance({ ...(from && { from }), ...(to && { to }) }), [from, to]);
   return (
-    <PortalPage title="Reports" description="Johannesburg DC · performance targets are not set yet, so these are actuals only."
-      actions={<Button variant="secondary" icon="download" disabled={!data} onClick={() => downloadCsv('dc-gp-01-sorted-14d.csv', [['Day', 'Parcels sorted'], ...data.sorted.map((d) => [d.detail, d.value])])}>Export CSV</Button>}>
-      {!data ? <Skeleton className="h-96" /> : (
-        <>
+    <PortalPage title="Performance" description="How many parcels the centre handled, and how fast.">
+      <div className="flex flex-wrap gap-md"><Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <AsyncState query={query}>
+        {(p) => (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-md">
-            <StatCard index={0} icon="move_to_inbox" label="Parcels received" value={k.received} />
-            <StatCard index={1} icon="local_shipping" label="Parcels dispatched" value={k.dispatched} />
-            <StatCard index={2} icon="report" label="Open discrepancies" value={k.openDiscrepancies} />
-            <StatCard index={3} icon="fact_check" label="Returns inspected" value={k.returnsInspected} />
+            <StatCard index={0} icon="move_to_inbox" label="Parcels received" value={nice(p.received)} />
+            <StatCard index={1} icon="sort" label="Parcels sorted" value={nice(p.sorted)} />
+            <StatCard index={2} icon="outbox" label="Parcels sent on" value={nice(p.dispatched)} />
+            <StatCard index={3} icon="inventory" label="At the centre now" value={nice(p.inStock)} />
+            <StatCard index={4} icon="timer" label="Average hours at centre" value={nice(p.averageHoursAtDc)} />
+            <StatCard index={5} icon="report" label="Differences, all" value={nice(p.discrepancies.total)} />
+            <StatCard index={6} icon="error" label="Differences, open" value={nice(p.discrepancies.open)} />
           </div>
-          <section className="bg-surface border border-border rounded-md p-lg space-y-md"><h2 className="font-title text-title-md">Parcels sorted per day (last 14 days)</h2><ColumnChart title="Parcels sorted per day" data={data.sorted} format={(v) => `${v} parcels`} /></section>
-          <section className="bg-surface border border-border rounded-md">
-            <h2 className="font-title text-title-md px-lg py-md border-b border-border">Discrepancies by type</h2>
-            <ul className="divide-y divide-border">{data.byType.map((t) => <li key={t.type} className="flex justify-between px-lg py-sm font-body text-body-sm"><span>{t.type}</span><span className="tabular-nums">{t.count}</span></li>)}</ul>
-          </section>
-        </>
-      )}
+        )}
+      </AsyncState>
     </PortalPage>
   );
 }

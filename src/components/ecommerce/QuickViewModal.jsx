@@ -25,7 +25,7 @@ export default function QuickViewModal({ productId, onClose }) {
   const off = product ? discountPercent(product.price, product.compareAt) : 0;
 
   return (
-    <Modal open onClose={onClose} title={product?.name ?? 'Quick view'} size="lg" hideTitle>
+    <Modal open onClose={onClose} title={product?.name ?? 'Quick view'} size="lg" padded={false} hideTitle>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-xl p-xl pt-3xl md:pt-xl">
         {loading || !product ? (
           <>

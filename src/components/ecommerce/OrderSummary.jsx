@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { formatRand, plural } from '../../utils/format';
+import { formatRand, plural, formatDeduction } from '../../utils/format';
 
 /** Totals block used by the cart page and checkout. Every figure comes from the server. */
 export default function OrderSummary({ totals, children }) {
@@ -14,13 +14,13 @@ export default function OrderSummary({ totals, children }) {
       {totals.promoSavings > 0 && (
         <div className={`${row} text-tertiary`}>
           <span>Deal savings (already included)</span>
-          <span className="tabular-nums">-{formatRand(totals.promoSavings)}</span>
+          <span className="tabular-nums">{formatDeduction(totals.promoSavings)}</span>
         </div>
       )}
       {totals.discount > 0 && (
         <div className={`${row} text-success`}>
           <span>Coupon discount{totals.coupon?.code ? ` (${totals.coupon.code})` : ''}</span>
-          <span className="tabular-nums">-{formatRand(totals.discount)}</span>
+          <span className="tabular-nums">{formatDeduction(totals.discount)}</span>
         </div>
       )}
       <div className={row}>

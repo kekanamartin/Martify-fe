@@ -15,10 +15,10 @@ import { shopApi } from '../../services/shopApi';
 import { getProducts } from '../../services/apiStubs';
 import { getVendors } from '../../services/adminLive';
 import { useToast } from '../../context/ToastContext';
-import { formatDate, formatRand } from '../../utils/format';
+import { formatDateTime, formatRand, saInputToIso, toSaInput } from '../../utils/format';
 
 const COUPON_STATE = { live: ['success', 'Live'], scheduled: ['info', 'Scheduled'], expired: ['outline', 'Expired'], used_up: ['outline', 'Used up'], inactive: ['danger', 'Switched off'] };
-const dateInput = (iso) => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
+const dateInput = (iso) => toSaInput(iso);
 const EMPTY = { code: '', description: '', type: 'PERCENTAGE', value: '', maxDiscount: '', minSpend: '', startsAt: dateInput(new Date().toISOString()), endsAt: dateInput(new Date(Date.now() + 30 * 86400000).toISOString()), usageLimit: '', perCustomerLimit: '1', fundedBy: 'MARTIFY', vendorSharePct: '50', vendor: '', active: true };
 
 /** Create or edit a coupon. */
@@ -35,7 +35,7 @@ function CouponEditor({ initial, vendors, onClose, onSaved }) {
     setErrors({});
     const body = {
       code: f.code.trim(), description: f.description || undefined, type: f.type, value: Number(f.value), maxDiscount: num(f.maxDiscount), minSpend: Number(f.minSpend || 0),
-      startsAt: new Date(`${f.startsAt}T00:00:00+02:00`).toISOString(), endsAt: new Date(`${f.endsAt}T23:59:59+02:00`).toISOString(),
+      startsAt: saInputToIso(f.startsAt), endsAt: saInputToIso(f.endsAt),
       usageLimit: num(f.usageLimit), perCustomerLimit: Number(f.perCustomerLimit || 1), fundedBy: f.fundedBy,
       vendorSharePct: f.fundedBy === 'SHARED' ? Number(f.vendorSharePct) : undefined, vendor: f.fundedBy === 'MARTIFY' ? undefined : f.vendor, active: Boolean(f.active),
     };
@@ -50,15 +50,15 @@ function CouponEditor({ initial, vendors, onClose, onSaved }) {
   };
 
   return (
-    <Modal open onClose={onClose} title={initial ? `Edit ${initial.code}` : 'New coupon'} size="lg">
+    <Modal open onClose={onClose} title={initial ? `Edit ${initial.code}` : 'New coupon'} size="lg" padded={false}>
       <form onSubmit={submit} noValidate className="p-xl grid grid-cols-1 sm:grid-cols-3 gap-lg">
         <Field label="Code" value={f.code} onChange={set('code')} error={errors.code} disabled={Boolean(initial)} required />
         <Field as="select" label="Type" value={f.type} onChange={set('type')}><option value="PERCENTAGE">Percentage off</option><option value="FIXED">Fixed amount off</option></Field>
         <Field label={f.type === 'PERCENTAGE' ? 'Percent off' : 'Rand off'} type="number" min="0" step="0.01" value={f.value} onChange={set('value')} error={errors.value} required />
         {f.type === 'PERCENTAGE' && <Field label="Maximum discount (R)" type="number" min="0" value={f.maxDiscount} onChange={set('maxDiscount')} error={errors.maxDiscount} hint="Optional" />}
         <Field label="Minimum spend (R)" type="number" min="0" value={f.minSpend} onChange={set('minSpend')} error={errors.minSpend} />
-        <Field label="Starts" type="date" value={f.startsAt} onChange={set('startsAt')} error={errors.startsAt} />
-        <Field label="Ends" type="date" value={f.endsAt} onChange={set('endsAt')} error={errors.endsAt} />
+        <Field label="Starts (South African time)" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} error={errors.startsAt} />
+        <Field label="Ends (South African time)" type="datetime-local" value={f.endsAt} onChange={set('endsAt')} error={errors.endsAt} />
         <Field label="Total uses allowed" type="number" min="1" value={f.usageLimit} onChange={set('usageLimit')} error={errors.usageLimit} hint="Empty = no limit" />
         <Field label="Uses per customer" type="number" min="1" value={f.perCustomerLimit} onChange={set('perCustomerLimit')} error={errors.perCustomerLimit} />
         <Field as="select" label="Who pays" value={f.fundedBy} onChange={set('fundedBy')}><option value="MARTIFY">Martify</option><option value="VENDOR">Vendor</option><option value="SHARED">Shared</option></Field>
@@ -92,6 +92,8 @@ export default function AdminPromotionsPage() {
     promos.reload();
   };
   const endPromo = async (p) => { try { await shopApi.adminEndPromotion(p.id); toast('Promotion switched off.'); promos.reload(); } catch (err) { toast(err.message, { tone: 'error' }); } };
+  const startCoupon = async (c) => { try { await shopApi.adminActivateCoupon(c.id); toast(`${c.code} switched on.`); coupons.reload(); } catch (err) { toast(err.message, { tone: 'error' }); } };
+  const startPromo = async (p) => { try { await shopApi.adminActivatePromotion(p.id); toast('Promotion switched on.'); promos.reload(); } catch (err) { toast(err.message, { tone: 'error' }); } };
   const endCoupon = async (c) => { try { await shopApi.adminDeactivateCoupon(c.id); toast(`${c.code} switched off.`); coupons.reload(); } catch (err) { toast(err.message, { tone: 'error' }); } };
 
   return (
@@ -100,13 +102,13 @@ export default function AdminPromotionsPage() {
       {tab === 'promotions' ? (
         <AsyncState query={promos}>
           {({ items }) => items.length === 0 ? <EmptyState icon="local_offer" title="No promotions yet" action={<Button onClick={() => setPromoEditor({})}>Create a promotion</Button>}>Live promotions show on Today's Deals, One Day Only and Special Offers.</EmptyState>
-            : <PromotionTable items={items} showVendor onEdit={(p) => setPromoEditor({ initial: p })} onEnd={endPromo} />}
+            : <PromotionTable items={items} showVendor onEdit={(p) => setPromoEditor({ initial: p })} onEnd={endPromo} onStart={startPromo} />}
         </AsyncState>
       ) : (
         <AsyncState query={coupons}>
           {({ items }) => items.length === 0 ? <EmptyState icon="sell" title="No coupons yet" action={<Button onClick={() => setCouponEditor({})}>Create a coupon</Button>}>Customers enter a coupon code in their cart or at checkout.</EmptyState> : (
             <div className="bg-surface border border-border rounded-md overflow-x-auto">
-              <table className="w-full text-left font-body text-body-sm" style={{ minWidth: 760 }}>
+              <table className="w-full text-left font-body text-body-sm" style={{ minWidth: 900 }}>
                 <thead className="bg-muted/50 font-label text-label text-logo-slate"><tr>{['Code', 'Discount', 'Min spend', 'Valid', 'Used', 'Paid by', 'State', ''].map((h) => <th key={h} className="px-lg py-md font-normal">{h}</th>)}</tr></thead>
                 <tbody className="divide-y divide-border">
                   {items.map((c) => {
@@ -116,11 +118,11 @@ export default function AdminPromotionsPage() {
                         <td className="px-lg py-md font-medium">{c.code}</td>
                         <td className="px-lg py-md tabular-nums">{c.type === 'PERCENTAGE' ? `${c.value}%${c.maxDiscount ? ` (max ${formatRand(c.maxDiscount)})` : ''}` : formatRand(c.value)}</td>
                         <td className="px-lg py-md tabular-nums">{formatRand(c.minSpend)}</td>
-                        <td className="px-lg py-md whitespace-nowrap">{formatDate(c.startsAt)} to {formatDate(c.endsAt)}</td>
+                        <td className="px-lg py-md whitespace-nowrap">{formatDateTime(c.startsAt)} to {formatDateTime(c.endsAt)}</td>
                         <td className="px-lg py-md tabular-nums">{c.usedCount}{c.usageLimit ? ` / ${c.usageLimit}` : ''}</td>
                         <td className="px-lg py-md">{c.fundedBy.toLowerCase()}{c.vendor && ` (${c.vendor.name})`}</td>
                         <td className="px-lg py-md"><Badge tone={tone} size="sm">{label}</Badge></td>
-                        <td className="px-lg py-md whitespace-nowrap"><Button size="sm" variant="secondary" onClick={() => setCouponEditor({ initial: c })}>Edit</Button>{c.active && <Button size="sm" variant="ghost" onClick={() => endCoupon(c)}>Switch off</Button>}</td>
+                        <td className="px-lg py-md"><div className="flex flex-wrap gap-xs justify-end"><Button size="sm" variant="secondary" onClick={() => setCouponEditor({ initial: c })}>Edit</Button>{c.active ? <Button size="sm" variant="ghost" onClick={() => endCoupon(c)}>Switch off</Button> : <Button size="sm" variant="ghost" onClick={() => startCoupon(c)}>Switch on</Button>}</div></td>
                       </tr>
                     );
                   })}

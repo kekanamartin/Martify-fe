@@ -39,6 +39,22 @@ pricing and promotions, customer reviews, sales reports with CSV.
 Admin portal (`/admin`): orders, payments, promotions and coupons, review moderation, customer support,
 notification templates, Retail Points, sales reports with CSV.
 
+## Module 3 screens
+
+Everything below uses the real API (`services/logisticsApi.js`); no sample data is shown.
+
+| Area | Address | Roles |
+|---|---|---|
+| Warehouse | `/warehouse` (dashboard, picking, packing, dispatch, manifests, incoming, receiving, inventory, adjustments, transfers, returns, reports) | warehouse manager, picker, receiver |
+| Distribution centre | `/dc` (incoming, scanning = sorting and allocation, manifests, discrepancies, reports = performance) | DC manager |
+| Retail Point | `/retail-point` (incoming, ready, collection, outgoing = parcels to return, returns, transactions = fee records) | Retail Point operator |
+| Driver | `/delivery`, `/delivery/task/:id` | delivery partner |
+| Vendor | `/vendor/inbound-shipments`, `/new`, `/:id`, `/vendor/warehouses` | vendor |
+| Customer | order detail (tracking, collection code and QR, Return an item), `/account/returns`, `/account/returns/new?parcel=<sub order>`, `/account/returns/:reference`, public `/track-order` | customer |
+| Admin | `/admin/logistics`, `warehouses`, `distribution-centres`, `retail-points`, `transfers`, `inventory`, `shipments`, `delivery-partners` (drivers), `shipday`, `returns`, `settings` | marketplace admin, finance (inventory reports only) |
+
+Notes: the existing prefixes `/retail-point` and `/delivery` were kept. Menus come from `app/portals.js`; who may open which page is in `app/access.js` (`PORTAL_ACCESS`, `ADMIN_ITEM_ACCESS`, `STAFF_PAGE_ACCESS`). Staff screens use `components/ops/ScanBox` (a handheld scanner types the code and presses Enter; typing works too). Barcodes are drawn in the browser (`ops/Barcode`), QR codes with the small `qrcode-generator` package (run `npm install`). Camera scanning is not included; use a handheld scanner or type the code. Tables turn into cards on phones (`ServerTable`, `OpsList`).
+
 ## How the code is laid out
 
 - `src/services/shopApi.js`: every Module 2 API call, file downloads, the PayFast redirect form.

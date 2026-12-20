@@ -8,7 +8,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import OrderParcels from '../../components/ecommerce/OrderParcels';
 import { shopApi } from '../../services/shopApi';
 import { useAuth } from '../../context/AuthContext';
-import { formatRand } from '../../utils/format';
+import { formatRand, formatDeduction } from '../../utils/format';
 
 /** Order confirmation: shows the order exactly as the server has it. */
 export default function OrderConfirmationPage() {
@@ -73,7 +73,7 @@ export default function OrderConfirmationPage() {
           <section className="bg-surface border border-border rounded-md p-lg sm:p-xl">
             <dl className="font-body text-body-sm space-y-xs">
               <div className="flex justify-between"><dt className="text-logo-slate">Subtotal</dt><dd className="tabular-nums">{formatRand(order.subtotal)}</dd></div>
-              {order.discount > 0 && <div className="flex justify-between text-success"><dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt><dd className="tabular-nums">-{formatRand(order.discount)}</dd></div>}
+              {order.discount > 0 && <div className="flex justify-between text-success"><dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt><dd className="tabular-nums">{formatDeduction(order.discount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-logo-slate">{order.deliveryMethod === 'RETAIL_POINT' ? 'Retail Point collection' : 'Home delivery'}</dt><dd className="tabular-nums">{order.deliveryFee ? formatRand(order.deliveryFee) : 'Free'}</dd></div>
               {order.vatIncluded > 0 && <div className="flex justify-between"><dt className="text-logo-slate">VAT included</dt><dd className="tabular-nums">{formatRand(order.vatIncluded)}</dd></div>}
               <div className="flex justify-between pt-md border-t border-border font-title text-title-md"><dt>{paid ? 'Total paid' : 'Total'}</dt><dd className="tabular-nums">{formatRand(order.total)}</dd></div>

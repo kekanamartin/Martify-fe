@@ -4,6 +4,8 @@ import { cx } from '../../utils/format';
 
 /** Compact star rating "★ 4.9 (218)" as used on Stitch product cards. */
 export default function Rating({ value, count, className, showStars = false }) {
+  // No reviews, no rating: never show 0.0 for a product that nobody has reviewed.
+  if (value == null || !(value > 0) || count === 0) return null;
   return (
     <span className={cx('inline-flex items-center gap-xs text-logo-slate', className)}>
       {showStars ? (

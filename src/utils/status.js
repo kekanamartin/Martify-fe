@@ -17,6 +17,13 @@ export const PAYMENT_LABELS = { UNPAID: 'Unpaid', PAID: 'Paid', FAILED: 'Payment
 
 export const ROLE_LABELS = { CUSTOMER: 'Customer', VENDOR: 'Vendor', ADMIN: 'Martify staff', PAYFAST: 'PayFast', SYSTEM: 'System' };
 
+/** Staff see the ticket from the other side: "Waiting for customer" where the customer sees "Waiting for you". */
+export const ADMIN_TICKET_STATUS = {
+  OPEN: { label: 'Open', tone: 'info' },
+  AWAITING_CUSTOMER: { label: 'Waiting for customer', tone: 'outline' },
+  CLOSED: { label: 'Closed', tone: 'success' },
+};
+
 export const TICKET_STATUS = {
   OPEN: { label: 'Open', tone: 'info' },
   AWAITING_CUSTOMER: { label: 'Waiting for you', tone: 'outline' },

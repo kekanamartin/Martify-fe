@@ -3,21 +3,20 @@ import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import AccountPage from '../../components/portal/PortalPage';
 import AsyncState from '../../components/ui/AsyncState';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import Pagination from '../../components/ui/Pagination';
 import Tabs from '../../components/ui/Tabs';
+import OrderBadges from '../../components/ecommerce/OrderBadges';
 import { shopApi } from '../../services/shopApi';
-import { PAYMENT_LABELS, paymentTone, statusTone } from '../../utils/status';
 import { formatDate, formatRand, plural } from '../../utils/format';
 
 const FILTERS = [
-  { value: '', label: 'All orders' },
-  { value: 'PENDING_PAYMENT', label: 'Awaiting payment' },
-  { value: 'PROCESSING', label: 'Processing' },
-  { value: 'DELIVERED', label: 'Delivered' },
-  { value: 'CANCELLED', label: 'Cancelled' },
+  { value: '', label: 'All orders', count: 'all' },
+  { value: 'active', label: 'Active', count: 'active' },
+  { value: 'awaiting_payment', label: 'Awaiting payment', count: 'awaitingPayment' },
+  { value: 'delivered', label: 'Delivered', count: 'delivered' },
+  { value: 'cancelled', label: 'Cancelled or failed', count: 'cancelled' },
 ];
 
 /** Account › My Orders: the customer's orders from the API, paged, with a status filter. */
@@ -25,11 +24,11 @@ export default function MyOrdersPage() {
   usePageTitle('My Orders');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const query = useAsync(() => shopApi.orders({ status, page, pageSize: 10 }), [status, page]);
+  const query = useAsync(() => shopApi.orders({ group: status || undefined, page, pageSize: 10 }), [status, page]);
 
   return (
     <AccountPage title="My Orders" description="Every order you have placed, newest first.">
-      <Tabs tabs={FILTERS} value={status} onChange={(v) => { setStatus(v); setPage(1); }} />
+      <Tabs tabs={FILTERS.map((f) => ({ value: f.value, label: query.data?.counts ? `${f.label} (${query.data.counts[f.count]})` : f.label }))} value={status} onChange={(v) => { setStatus(v); setPage(1); }} />
       <AsyncState query={query}>
         {(data) => data.items.length === 0 ? (
           <EmptyState icon="receipt_long" title={status ? 'No orders with this status' : 'No orders yet'} action={<Button to="/shop">Start shopping</Button>}>
@@ -45,7 +44,7 @@ export default function MyOrdersPage() {
                       <p className="font-title text-body-medium text-on-surface tabular-nums">Order {o.orderNumber}</p>
                       <p className="font-label text-label text-logo-slate">Placed {formatDate(o.placedAt)} · {o.deliveryMethod === 'RETAIL_POINT' ? 'Retail Point collection' : 'Home delivery'} · {plural(o.parcelCount, 'parcel')}</p>
                     </div>
-                    <div className="flex gap-xs"><Badge tone={statusTone(o.status)}>{o.statusLabel}</Badge><Badge tone={paymentTone(o.paymentState)}>{PAYMENT_LABELS[o.paymentState]}</Badge></div>
+                    <OrderBadges status={o.status} statusLabel={o.statusLabel} paymentState={o.paymentState} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-md">
                     <div className="flex -space-x-sm">
