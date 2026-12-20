@@ -1,64 +1,70 @@
 # Martify frontend
 
-Vite + React 19 + react-router-dom 7 + Tailwind. Mobile first, Royal Blue and Red, Inter, 44px touch targets
-(see `DESIGN.md` and `design/stitch`).
+The website and dashboards for Martify, an online marketplace for South Africa: the shop for customers, and portals for vendors,
+administrators, warehouse staff, distribution centres, Retail Points (pick-up shops) and delivery drivers.
+It talks to the API in the separate `backend` repository. Design: mobile first, Royal Blue and Red, Inter font, 44 px touch targets.
 
-## Run the full flow locally
+## Tech stack
 
-You need Node 20+ and PostgreSQL. Use only a local database.
+Vite, React 19, react-router-dom 7, Tailwind CSS 3, plain JavaScript (JSX). Lint with oxlint. No test runner is set up yet; the backend has the automated tests.
+Production: a static build served by nginx (Docker).
 
-1. Backend (in `backend/`): copy `.env.example` to `.env` and set the local `DATABASE_URL`.
-   Keep `PAYFAST_MODE=mock` and `DEV_OUTBOX=true`.
-   Then run `npm install`, `npx prisma migrate deploy`, `npm run db:seed`, `npm run dev`. The API runs on port 4000.
-2. Frontend (in `frontend/`): `npm install`, `npm run dev`. The site runs on `http://localhost:5173`
-   (the dev server proxies `/api` to port 4000).
-   Open the site as `localhost`, not `127.0.0.1`, because the mock PayFast page returns to `http://localhost:5173`.
-3. Test accounts use the password `Martify#Test2026`: `customer@martify.test`, `vendor.karoo@martify.test`,
-   `vendor.ubuntu@martify.test`, `vendor.coastal@martify.test`, `superadmin@martify.test`.
-   Staff sign-in asks for an emailed code; read it at `http://localhost:4000/api/v1/dev/outbox?to=<email>`.
-4. Try the flow: add a product from each of the three vendors, sign in, go to the cart, check out, press "Pay now" on the mock
-   PayFast page, and watch the result page change to "Payment successful". Then sign in as the vendors and the admin to process it.
-   The step-by-step tests are in `backend/docs/module-2-test-checklist.md`.
+## What you need
 
-Checks: `npm run lint`, `npm run build`. Backend: `npm test` in `backend/`.
+- Node.js 20 or newer and npm.
+- The backend running locally (see its README). Use only a local database.
 
-## Module 2 screens
+## Set up and run (Windows PowerShell)
 
-Storefront: cart and cart drawer (guest cart in the browser, merged at sign-in), wishlist (signed-in customers only),
-checkout (address, home delivery or Retail Point, server-calculated totals, Terms, PayFast redirect), payment result,
-order confirmation, Today's Deals, One Day Only, Special Offers, Home page deal sections, Track Order, Retail Points,
-product page (stock, variants, reviews).
+```powershell
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
 
-Customer account (`/account`): dashboard, orders and order detail (parcels, history, cancel, invoice), invoices,
-notifications, support tickets, my reviews, wishlist, delivery addresses, profile (password, download or delete my data).
-Wallet (balance, statement, top-up screen that stays closed while the switch is off), Returns and Refund History (with dispute button) are built in Module 4A. Checkout can use wallet credit.
+Open the site as `localhost`, not `127.0.0.1`: the mock PayFast page returns to `http://localhost:5173`.
+Other scripts: `npm run lint`, `npm run build` (output in `dist/`), `npm run preview` (serve the build).
+Test accounts (password `Martify#Test2026`) are listed in the backend README, for example `customer@martify.test`, `vendor.ubuntu@martify.test`, `superadmin@martify.test`. Staff sign-in asks for an emailed code, which the backend shows at `http://localhost:4000/api/v1/dev/outbox?to=<email>` while `DEV_OUTBOX=true`.
 
-Vendor portal (`/vendor`): dashboard, incoming orders and order detail (processing steps, out-of-stock cancel),
-pricing and promotions, customer reviews, sales reports with CSV.
+## How it talks to the backend
 
-Admin portal (`/admin`): orders, payments, promotions and coupons, review moderation, customer support,
-notification templates, Retail Points, sales reports with CSV.
+All calls go to `VITE_API_URL` (default `/api/v1`, a relative address).
+- In development, Vite forwards `/api` and `/files` to `http://localhost:4000` (change it with `VITE_API_PROXY`). The browser only ever sees one address, so there are no cross-site problems.
+- In production the nginx image forwards `/api` and `/files` to the API (`API_UPSTREAM`).
+- If you put the API on a different domain, set `VITE_API_URL=https://your-api-domain.example/api/v1` at build time and add the website address to the backend's `CORS_ORIGINS`.
+Sign-in uses a bearer token kept by the app; the backend checks every call. Hiding a menu item is only convenience, the permission is always checked on the server.
+Never put secrets in `.env` files of this repo: everything starting with `VITE_` ends up in the browser. See `.env.example`.
 
-## Module 3 screens
+## Build and Docker
 
-Everything below uses the real API (`services/logisticsApi.js`); no sample data is shown.
+`npm run build` makes the static site. The `Dockerfile` builds it and serves it with nginx:
 
-| Area | Address | Roles |
-|---|---|---|
-| Warehouse | `/warehouse` (dashboard, picking, packing, dispatch, manifests, incoming, receiving, inventory, adjustments, transfers, returns, reports) | warehouse manager, picker, receiver |
-| Distribution centre | `/dc` (incoming, scanning = sorting and allocation, manifests, discrepancies, reports = performance) | DC manager |
-| Retail Point | `/retail-point` (incoming, ready, collection, outgoing = parcels to return, returns, transactions = fee records) | Retail Point operator |
-| Driver | `/delivery`, `/delivery/task/:id` | delivery partner |
-| Vendor | `/vendor/inbound-shipments`, `/new`, `/:id`, `/vendor/warehouses` | vendor |
-| Customer | order detail (tracking, collection code and QR, Return an item), `/account/returns`, `/account/returns/new?parcel=<sub order>`, `/account/returns/:reference`, public `/track-order` | customer |
-| Admin | `/admin/logistics`, `warehouses`, `distribution-centres`, `retail-points`, `transfers`, `inventory`, `shipments`, `delivery-partners` (drivers), `shipday`, `returns`, `settings` | marketplace admin, finance (inventory reports only) |
+```powershell
+docker build -t martify-web --build-arg VITE_API_URL=/api/v1 .
+docker run -p 8080:80 -e API_UPSTREAM=http://host.docker.internal:4000 martify-web
+```
+`nginx.conf.template` sends unknown addresses to `index.html` (so the router works), proxies `/api/` and `/files/` to `API_UPSTREAM`, allows uploads up to 12 MB and caches `/assets/` for a year. CI (`.github/workflows/ci.yml`) runs lint, build and an image build. Staging steps are in the backend repo: `docs/staging-deployment.md`.
 
-Notes: the existing prefixes `/retail-point` and `/delivery` were kept. Menus come from `app/portals.js`; who may open which page is in `app/access.js` (`PORTAL_ACCESS`, `ADMIN_ITEM_ACCESS`, `STAFF_PAGE_ACCESS`). Staff screens use `components/ops/ScanBox` (a handheld scanner types the code and presses Enter; typing works too). Barcodes are drawn in the browser (`ops/Barcode`), QR codes with the small `qrcode-generator` package (run `npm install`). Camera scanning is not included; use a handheld scanner or type the code. Tables turn into cards on phones (`ServerTable`, `OpsList`).
+## Folder structure
 
-## How the code is laid out
+- `src/main.jsx`, `src/app/`: start-up, the router (`router.jsx`, `routeManifest.js`, `extraRoutes.js`), who may open which page (`access.js`) and the menu of each portal (`portals.js`).
+- `src/pages/`: one folder per area: `store`, `auth`, `account`, `vendor`, `admin`, `warehouse`, `dc`, `retail`, `delivery`, `shared`.
+- `src/components/`: shared pieces (`ui`, `portal`, `finance`, `ecommerce`, and so on). `src/context/`: sign-in, cart, saved items, toasts. `src/hooks/`, `src/utils/`.
+- `src/services/`: calls to the API (`http.js`, `shopApi.js`, `vendorApi.js`, `logisticsApi.js`, `financeApi.js`, ...). A few older files (`adminApi.js`, `opsApi.js`, `stubClient.js`) still hold sample data for screens that are not yet connected.
+- `public/`, `index.html`, `tailwind.config.js`: static files and styling.
 
-- `src/services/shopApi.js`: every Module 2 API call, file downloads, the PayFast redirect form.
-- `src/context/CartContext.jsx` and `SavedContext.jsx`: cart and wishlist state (server driven).
-- `src/components/ui/AsyncState.jsx`: shared loading, error and empty handling.
-- `src/components/portal/ServerTable.jsx`: tables with server paging and filters.
-- Money is never calculated in the browser. Totals, VAT, fees and discounts always come from the server.
+## Main routes by role
+
+| Who | Start page | Main pages |
+| --- | --- | --- |
+| Visitor / customer | `/` | `/shop`, `/category/:slug`, `/product/:id`, `/search`, `/cart`, `/checkout`, `/payment/result`, `/track-order`, `/retail-points`, `/login`, `/register`, `/vendor/register` |
+| Customer account | `/account` | `/account/orders`, `/account/returns`, `/account/refunds`, `/account/wallet`, `/account/invoices`, `/account/addresses`, `/account/wishlist`, `/account/tickets`, `/account/profile` (download my data, delete my account) |
+| Vendor | `/vendor` | `/vendor/products`, `/inventory`, `/orders`, `/inbound-shipments`, `/returns`, `/wallet`, `/commissions`, `/payouts`, `/refunds`, `/reports`, `/reports/all` |
+| Administrator (Super, Marketplace, Finance) | `/admin` | `/admin/orders`, `/vendors`, `/products`, `/returns`, `/logistics`, `/finance`, `/payments`, `/refunds`, `/ledger`, `/payouts`, `/commissions`, `/settings`, `/reports/all`, `/retention`, `/integrations`, `/staff`, `/audit-logs` |
+| Warehouse | `/warehouse` | `/warehouse/picking`, `/packing`, `/dispatch`, `/manifests`, `/incoming`, `/inventory`, `/adjustments`, `/transfers`, `/returns`, `/reports` |
+| Distribution centre | `/dc` | `/dc/incoming`, `/dc/scanning`, `/dc/manifests`, `/dc/returns`, `/dc/discrepancies`, `/dc/reports` |
+| Retail Point | `/retail-point` | `/retail-point/incoming`, `/ready`, `/collection`, `/outgoing`, `/returns`, `/transactions`, `/earnings` |
+| Delivery driver | `/delivery` | `/delivery` (tasks), `/delivery/task/:id`, `/delivery/earnings` |
+| Staff (all) | `/staff/login` | `/staff/profile`, `/staff/notifications` |
+
+Staff and vendors see only the menu items their permissions allow.
