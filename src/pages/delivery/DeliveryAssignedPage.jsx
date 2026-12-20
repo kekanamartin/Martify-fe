@@ -1,45 +1,45 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
-import useAsync from '../../hooks/useAsync';
+import usePaged from '../../hooks/usePaged';
 import PortalPage from '../../components/portal/PortalPage';
-import StatusBadge from '../../components/portal/StatusBadge';
+import AsyncState from '../../components/ui/AsyncState';
+import EmptyState from '../../components/ui/EmptyState';
 import Icon from '../../components/ui/Icon';
-import Skeleton from '../../components/ui/Skeleton';
-import { getDriver, getStops } from '../../services/opsApi';
+import Tabs from '../../components/ui/Tabs';
+import Pagination from '../../components/ui/Pagination';
+import Pill from '../../components/ops/Pill';
+import { driver } from '../../services/logisticsApi';
+import { label } from '../../components/ops/status';
+import { formatDateTime } from '../../utils/format';
 
-/** Today's stops (Stitch "Assigned Parcels"), phone-first with big tap targets. Routes come from the DC via Shipday. */
+/** The driver's own tasks, phone first. Open a task for the address, instructions and the buttons. */
 export default function DeliveryAssignedPage() {
-  usePageTitle('Assigned Parcels');
-  const { data } = useAsync(() => Promise.all([getDriver(), getStops()]), []);
-  const [driver, stops] = data ?? [];
-  const left = stops?.filter((s) => s.status === 'Out for delivery').length ?? 0;
+  usePageTitle('My Tasks');
+  const [view, setView] = useState('active');
+  const { query, page, setPage } = usePaged(driver.tasks, { view }, 20);
   return (
-    <PortalPage title="Today's stops" description={driver && `${driver.route} · ${driver.zone} · ${driver.vehicle}`}>
-      {!data ? <Skeleton className="h-96" /> : (
-        <>
-          <p className="font-body text-body tabular-nums">{left} of {stops.length} stops left</p>
-          <ol className="space-y-sm">
-            {stops.map((s) => {
-              const open = s.status === 'Out for delivery';
-              return (
-                <li key={s.parcel}>
-                  <Link to={open ? `/delivery/parcel?parcel=${s.parcel}` : '#'} aria-disabled={!open} onClick={(e) => !open && e.preventDefault()}
-                    className={`flex items-center gap-md rounded-md border p-lg min-h-[72px] ${open ? 'bg-surface border-border hover:border-primary' : 'bg-muted/50 border-transparent opacity-70'}`}>
-                    <span className="w-10 h-10 rounded-full bg-primary text-on-primary inline-flex items-center justify-center font-title shrink-0 tabular-nums">{s.stop}</span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-body text-body-medium text-on-surface truncate">{s.recipient}</span>
-                      <span className="block font-body text-body-sm text-logo-slate truncate">{s.address}</span>
-                      <span className="block font-label text-label text-logo-slate tabular-nums">{s.window} · {s.parcel}</span>
-                    </span>
-                    <StatusBadge status={s.status} size="sm" />
-                    {open && <Icon name="chevron_right" className="text-logo-slate" />}
+    <PortalPage title="My tasks" description="Parcels assigned to you.">
+      <Tabs value={view} onChange={setView} tabs={[{ value: 'active', label: 'To do' }, { value: 'done', label: 'Finished' }]} />
+      <AsyncState query={query}>
+        {(res) => (res.items.length === 0 ? <EmptyState icon="two_wheeler" title={view === 'active' ? 'No tasks right now' : 'Nothing finished yet'}>{view === 'active' ? 'New tasks appear here when the warehouse or distribution centre assigns them.' : 'Finished tasks appear here.'}</EmptyState> : (
+          <>
+            <ul className="space-y-md">
+              {res.items.map((t) => (
+                <li key={t.id}>
+                  <Link to={`/delivery/task/${t.id}`} className="block bg-surface border border-border rounded-md p-lg space-y-xs active:bg-muted/50 hover:border-primary">
+                    <span className="flex items-start justify-between gap-md"><span className="font-title text-body-medium text-primary">{t.trackingNumber}</span><Pill code={t.status} /></span>
+                    <span className="flex items-start gap-sm font-body text-body-sm"><Icon name="trip_origin" className="text-logo-slate text-[18px]" />{t.from}</span>
+                    <span className="flex items-start gap-sm font-body text-body-sm"><Icon name="location_on" className="text-primary text-[18px]" />{t.to}</span>
+                    <span className="block font-label text-label text-logo-slate">{label(t.kind)} · {t.weightKg} kg · {formatDateTime(t.createdAt)}</span>
                   </Link>
                 </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
+              ))}
+            </ul>
+            <Pagination page={page} pages={res.pages} onChange={setPage} />
+          </>
+        ))}
+      </AsyncState>
     </PortalPage>
   );
 }

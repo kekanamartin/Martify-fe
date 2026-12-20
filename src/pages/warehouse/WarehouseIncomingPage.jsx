@@ -1,35 +1,50 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
-import useAsync from '../../hooks/useAsync';
+import usePaged from '../../hooks/usePaged';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
-import StatusBadge from '../../components/portal/StatusBadge';
+import ServerTable from '../../components/portal/ServerTable';
+import Tabs from '../../components/ui/Tabs';
 import Button from '../../components/ui/Button';
-import { getAsns } from '../../services/opsApi';
-import { formatDate, plural } from '../../utils/format';
+import Pill from '../../components/ops/Pill';
+import { wh } from '../../services/logisticsApi';
+import { formatDate } from '../../utils/format';
 
-/** Incoming vendor stock (Stitch "Incoming Stock"): deliveries vendors booked with "Send stock to warehouse". */
+const TABS = [
+  { value: 'open', label: 'Waiting' },
+  { value: 'RECEIVED', label: 'Received' },
+  { value: 'RECEIVED_WITH_DIFFERENCES', label: 'With differences' },
+  { value: 'all', label: 'All' },
+];
+
+/** Inbound shipments sent by vendors. Open one to receive it by scanning. */
 export default function WarehouseIncomingPage() {
-  usePageTitle('Incoming Stock');
-  const navigate = useNavigate();
-  const { data } = useAsync(() => getAsns(), []);
-  const open = (a) => navigate(`/warehouse/receiving?asn=${a.id}`);
-  const columns = [
-    { key: 'id', header: 'Delivery', render: (a) => <span className="text-on-surface tabular-nums">{a.id}</span> },
-    { key: 'vendor', header: 'Vendor', render: (a) => a.vendor },
-    { key: 'expectedAt', header: 'Expected', render: (a) => <span className="tabular-nums">{formatDate(a.expectedAt)}</span> },
-    { key: 'dock', header: 'Dock', render: (a) => a.dock },
-    { key: 'units', header: 'Units', align: 'right', sort: (a) => a.lines.reduce((s, l) => s + l.expected, 0), render: (a) => <span className="tabular-nums">{a.lines.reduce((s, l) => s + l.expected, 0)} <span className="text-logo-slate">· {plural(a.lines.length, 'product')}</span></span> },
-    { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} size="sm" /> },
-    { key: 'act', header: '', sort: false, render: (a) => !a.status.startsWith('Received') && <Button size="sm" variant={a.status === 'Booked' ? 'ghost' : 'primary'} onClick={(e) => { e.stopPropagation(); open(a); }}>{a.status === 'Booked' ? 'View' : 'Receive'}</Button> },
-  ];
+  usePageTitle('Inbound shipments');
+  const nav = useNavigate();
+  const [tab, setTab] = useState('open');
+  // "Waiting" shows submitted ones first; the API filters by one status, so two lists are not needed: SUBMITTED then RECEIVING via the tab.
+  const [sub, setSub] = useState('SUBMITTED');
+  const status = tab === 'open' ? sub : tab === 'all' ? undefined : tab;
+  const { query, setPage } = usePaged(wh.inbound, { status });
   return (
-    <PortalPage title="Incoming stock" description="Deliveries booked by vendors. Each one lists the products and quantities the vendor says they are sending.">
-      <DataTable columns={columns} rows={data ?? []} loading={!data} minWidth={760} onRowClick={open} searchText={(a) => `${a.id} ${a.vendor}`} searchPlaceholder="Delivery or vendor"
-        filters={[
-          { value: 'open', label: 'To receive', test: (a) => !a.status.startsWith('Received') },
-          { value: 'done', label: 'Received', test: (a) => a.status.startsWith('Received') },
-          { value: 'all', label: 'All' },
+    <PortalPage title="Inbound shipments" description="Deliveries that vendors have sent to your warehouse.">
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+      {tab === 'open' && (
+        <div className="flex gap-sm">
+          <Button size="sm" variant={sub === 'SUBMITTED' ? 'primary' : 'secondary'} onClick={() => setSub('SUBMITTED')}>Not started</Button>
+          <Button size="sm" variant={sub === 'RECEIVING' ? 'primary' : 'secondary'} onClick={() => setSub('RECEIVING')}>Being received</Button>
+        </div>
+      )}
+      <ServerTable query={query} onPage={setPage} empty="No shipments here" emptyText="Shipments appear when a vendor announces a delivery."
+        onRowClick={(r) => nav(`/warehouse/receiving?id=${r.id}`)}
+        columns={[
+          { key: 'reference', header: 'Shipment', render: (r) => <span className="font-medium text-primary">{r.reference}</span> },
+          { key: 'vendor', header: 'Vendor', render: (r) => r.vendor.name },
+          { key: 'warehouse', header: 'Warehouse', render: (r) => r.warehouse.code },
+          { key: 'units', header: 'Units', align: 'right', render: (r) => r.totals.expected },
+          { key: 'expectedAt', header: 'Expected', render: (r) => (r.expectedAt ? formatDate(r.expectedAt) : '–') },
+          { key: 'status', header: 'Status', render: (r) => <Pill code={r.status} /> },
+          { key: 'go', header: '', render: (r) => ['SUBMITTED', 'RECEIVING'].includes(r.status) && <Button size="sm" to={`/warehouse/receiving?id=${r.id}`} onClick={(e) => e.stopPropagation()}>Receive</Button> },
         ]} />
     </PortalPage>
   );

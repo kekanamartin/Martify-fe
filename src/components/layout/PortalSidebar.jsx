@@ -19,6 +19,7 @@ function itemState(portalKey, item, user) {
     return user?.roles?.includes('SUPER_ADMIN') ? 'preview' : 'hidden';
   }
   if (item.preview) return 'hidden';
+  if (item.perm && !can(user, item.perm)) return 'hidden';
   return 'live';
 }
 

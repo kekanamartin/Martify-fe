@@ -14,6 +14,9 @@ export default function Overlay({ open, onClose, label, panelClassName, enterCla
   const [closing, setClosing] = useState(false);
   const panelRef = useRef(null);
   const lastFocus = useRef(null);
+  // Keep the latest onClose in a ref so a parent that re-renders (an inline arrow) does not re-run the focus effect and steal focus while typing.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
 
   useEffect(() => {
     if (open) {
@@ -37,7 +40,7 @@ export default function Overlay({ open, onClose, label, panelClassName, enterCla
     (first || panel)?.focus({ preventScroll: true });
 
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key !== 'Tab' || !panel) return;
       const items = [...panel.querySelectorAll(FOCUSABLE)];
       if (!items.length) return;
@@ -55,7 +58,7 @@ export default function Overlay({ open, onClose, label, panelClassName, enterCla
       document.removeEventListener('keydown', onKey);
       lastFocus.current?.focus?.({ preventScroll: true });
     };
-  }, [mounted, closing, onClose]);
+  }, [mounted, closing]);
 
   if (!mounted) return null;
 

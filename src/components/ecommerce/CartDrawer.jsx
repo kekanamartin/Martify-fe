@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import Drawer from '../ui/Drawer';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
+import Skeleton from '../ui/Skeleton';
 import CartLine from './CartLine';
 import FreeDeliveryMeter from './FreeDeliveryMeter';
 import { useCart } from '../../context/CartContext';
@@ -9,8 +10,9 @@ import { formatRand, plural } from '../../utils/format';
 
 /** Slide-in mini cart opened from the header cart icon and after "Add to cart". */
 export default function CartDrawer({ open, onClose }) {
-  const { totals } = useCart();
-  const empty = totals.hydrated.length === 0;
+  const { totals, loading, error, refresh } = useCart();
+  const empty = totals.items.length === 0;
+  const first = loading && empty;
   return (
     <Drawer
       open={open}
@@ -32,7 +34,13 @@ export default function CartDrawer({ open, onClose }) {
         )
       }
     >
-      {empty ? (
+      {first ? (
+        <div className="p-xl space-y-md" aria-busy="true"><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
+      ) : error && empty ? (
+        <div className="p-xl">
+          <EmptyState icon="cloud_off" title="We could not load your cart" action={<Button onClick={refresh}>Try again</Button>}>{error}</EmptyState>
+        </div>
+      ) : empty ? (
         <div className="p-xl">
           <EmptyState icon="shopping_bag" title="Your cart is empty" action={<Button to="/shop" onClick={onClose}>Start shopping</Button>}>
             Browse Today&apos;s Deals or shop by category to fill it up.
@@ -40,9 +48,9 @@ export default function CartDrawer({ open, onClose }) {
         </div>
       ) : (
         <div className="px-xl pt-lg">
-          <FreeDeliveryMeter remaining={totals.toFreeDelivery} />
+          <FreeDeliveryMeter totals={totals} />
           <ul className="divide-y divide-border">
-            {totals.hydrated.map((line) => <CartLine key={line.key} line={line} compact onNavigate={onClose} />)}
+            {totals.items.map((line) => <CartLine key={line.key} line={line} compact onNavigate={onClose} />)}
           </ul>
         </div>
       )}

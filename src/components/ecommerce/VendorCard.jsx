@@ -14,7 +14,7 @@ export default function VendorCard({ vendor, index = 0 }) {
         <p className="font-label text-label text-logo-slate mb-sm">{vendor.city}, {vendor.province}</p>
         <p className="font-body text-body-sm text-logo-slate line-clamp-2 flex-1">{vendor.tagline}</p>
         <p className="flex items-center gap-md mt-md font-label text-label text-on-surface tabular-nums">
-          <span className="inline-flex items-center gap-xs"><Icon name="star" filled className="text-body text-primary" />{vendor.rating} ({vendor.reviewCount.toLocaleString('en-ZA')})</span>
+          {vendor.rating > 0 && vendor.reviewCount > 0 ? <span className="inline-flex items-center gap-xs"><Icon name="star" filled className="text-body text-primary" />{Number(vendor.rating).toFixed(1)} ({vendor.reviewCount.toLocaleString('en-ZA')})</span> : <span className="text-logo-slate">New on Martify</span>}
           {vendor.productCount != null && <span>{vendor.productCount} products</span>}
         </p>
       </div>

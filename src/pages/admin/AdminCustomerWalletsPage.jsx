@@ -1,10 +1,5 @@
-import usePageTitle from '../../hooks/usePageTitle';
-import WalletsView from '../../components/portal/WalletsView';
+import AdminWalletsPage from './AdminWalletsPage';
 
-const COLUMNS = [];
-
-/** Customer wallets (Stitch "Admin Customer wallets"). */
 export default function AdminCustomerWalletsPage() {
-  usePageTitle('Customer wallets');
-  return <WalletsView type="customer" title="Customer wallets" description="Refund credits and goodwill credits. Top-ups stay off until the Reserve Bank replies; balances are capped at R20 000." holderLabel="Customer" extraColumns={COLUMNS} />;
+  return <AdminWalletsPage type="CUSTOMER" title="Customer wallets" description="Refund credit and top-ups. Top-ups stay off until the switch in Settings is turned on; a wallet holds at most R20 000." />;
 }

@@ -1,68 +1,50 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
+import useDebounce from '../../hooks/useDebounce';
 import PortalPage from '../../components/portal/PortalPage';
-import StatusBadge from '../../components/portal/StatusBadge';
+import ServerTable from '../../components/portal/ServerTable';
 import Badge from '../../components/ui/Badge';
+import Field from '../../components/ui/Field';
 import Tabs from '../../components/ui/Tabs';
-import Skeleton from '../../components/ui/Skeleton';
-import EmptyState from '../../components/ui/EmptyState';
-import { getVendorOrders } from '../../services/vendorApi';
+import { shopApi } from '../../services/shopApi';
+import { statusTone } from '../../utils/status';
 import { formatDateTime, formatRand } from '../../utils/format';
 
-const TO_PACK = ['Awaiting vendor processing', 'Processing'];
-const DONE = ['Delivered', 'Collected'];
+const VIEWS = [
+  { value: 'to_process', label: 'To process' },
+  { value: 'open', label: 'In progress' },
+  { value: 'done', label: 'Completed' },
+  { value: 'all', label: 'All' },
+];
 
-/** Vendor › Incoming orders (Stitch "Incoming Orders"). Each row is one vendor sub-order. */
+/** Vendor › Incoming orders: this store's parcels only, filtered and paged by the server. */
 export default function VendorOrdersPage() {
   usePageTitle('Incoming Orders');
-  const { data, loading } = useAsync(() => getVendorOrders(), []);
-  const [tab, setTab] = useState('pack');
-  const groups = useMemo(() => {
-    const list = data ?? [];
-    return {
-      pack: list.filter((o) => o.fulfilment === 'vendor' && TO_PACK.includes(o.status)),
-      transit: list.filter((o) => !TO_PACK.includes(o.status) && !DONE.includes(o.status) && o.status !== 'Cancelled'),
-      done: list.filter((o) => DONE.includes(o.status) || o.status === 'Cancelled'),
-      all: list,
-    };
-  }, [data]);
-  const list = groups[tab];
+  const navigate = useNavigate();
+  const [view, setView] = useState('to_process');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const search = useDebounce(q, 300).trim();
+  const query = useAsync(() => shopApi.vendorOrders({ view, q: search || undefined, page, pageSize: 15 }), [view, search, page]);
+
+  const columns = [
+    { key: 'n', header: 'Parcel', render: (o) => <><span className="font-medium tabular-nums">{o.subOrderNumber}</span><span className="block font-label text-label text-logo-slate">{formatDateTime(o.placedAt)}</span></> },
+    { key: 'items', header: 'Items', render: (o) => `${o.items.reduce((s, i) => s + i.quantity, 0)} · ${o.items[0]?.name ?? ''}${o.items.length > 1 ? ` +${o.items.length - 1}` : ''}` },
+    { key: 'to', header: 'Ship to', render: (o) => (o.destination.type === 'home' ? `${o.destination.suburb ? `${o.destination.suburb}, ` : ''}${o.destination.city}` : `Retail Point: ${o.destination.retailPoint.name}`) },
+    { key: 'f', header: 'Fulfilment', render: (o) => (o.fulfilment === 'warehouse' ? 'Martify warehouse' : 'You ship') },
+    { key: 's', header: 'Status', render: (o) => <Badge tone={statusTone(o.status)} size="sm">{o.statusLabel}</Badge> },
+    { key: 'a', header: 'Your amount', align: 'right', render: (o) => formatRand(o.money.vendorAmount) },
+  ];
 
   return (
-    <PortalPage title="Incoming orders" description="Pack orders you ship yourself. Martify warehouse orders are shown for your records.">
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { value: 'pack', label: `To pack (${groups.pack.length})` },
-        { value: 'transit', label: `On the way (${groups.transit.length})` },
-        { value: 'done', label: `Completed (${groups.done.length})` },
-        { value: 'all', label: 'All' },
-      ]} />
-      {loading ? (
-        <Skeleton className="h-64" />
-      ) : list.length === 0 ? (
-        <EmptyState icon="inventory" title={tab === 'pack' ? 'Nothing to pack' : 'No orders here'}>New orders for products you ship yourself will appear here.</EmptyState>
-      ) : (
-        <ul className="bg-surface border border-border rounded-md divide-y divide-border overflow-hidden">
-          {list.map((o) => (
-            <li key={o.id}>
-              <Link to={`/vendor/orders/${o.id}`} className="grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_1.4fr_1fr_auto_auto] items-center gap-x-lg gap-y-xs p-lg hover:bg-muted/40 transition-colors duration-state-change">
-                <div className="min-w-0">
-                  <p className="font-body text-body-medium tabular-nums">#{o.id}</p>
-                  <p className="font-label text-label text-logo-slate">{formatDateTime(o.placedAt)} · {o.customer}</p>
-                </div>
-                <p className="hidden lg:block font-body text-body-sm text-on-surface truncate">{o.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}</p>
-                <p className="hidden lg:block font-body text-body-sm text-logo-slate truncate">{o.destination}</p>
-                <div className="flex flex-col items-end gap-xs">
-                  <StatusBadge status={o.status} size="sm" />
-                  <Badge tone={o.fulfilment === 'vendor' ? 'outline' : 'muted'} size="sm">{o.fulfilment === 'vendor' ? 'You ship' : 'Martify warehouse'}</Badge>
-                </div>
-                <p className="col-span-2 lg:col-span-1 font-body text-body-medium tabular-nums lg:text-right">{formatRand(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <PortalPage title="Incoming orders" description="Process the parcels you ship yourself. Martify warehouse parcels are shown for your records.">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-md">
+        <Tabs value={view} onChange={(v) => { setView(v); setPage(1); }} tabs={VIEWS} />
+        <Field className="lg:w-72" label="Search" placeholder="Parcel or tracking number" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} icon="search" />
+      </div>
+      <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(o) => navigate(`/vendor/orders/${o.id}`)} empty={view === 'to_process' ? 'Nothing to process' : 'No orders here'} emptyText={view === 'to_process' ? 'New paid orders will appear here.' : 'Try another tab or search.'} />
     </PortalPage>
   );
 }

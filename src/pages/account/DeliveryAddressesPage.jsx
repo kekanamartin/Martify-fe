@@ -1,118 +1,88 @@
 import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
+import useAsync from '../../hooks/useAsync';
 import AccountPage from '../../components/portal/PortalPage';
-import Button from '../../components/ui/Button';
+import AsyncState from '../../components/ui/AsyncState';
+import AddressForm from '../../components/ecommerce/AddressForm';
 import Badge from '../../components/ui/Badge';
-import Field from '../../components/ui/Field';
-import Checkbox from '../../components/ui/Checkbox';
-import Modal from '../../components/ui/Modal';
+import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
-import { deleteAddress, saveAddress, validateAddress } from '../../services/accountApi';
+import Modal from '../../components/ui/Modal';
+import { shopApi } from '../../services/shopApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
-const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'];
-const EMPTY = { label: '', recipient: '', line1: '', line2: '', suburb: '', city: '', province: 'Gauteng', postalCode: '', phone: '', instructions: '', isDefault: false };
-
-/** Saved delivery addresses with add / edit / remove / set default (Stitch "Delivery Addresses"). */
+/** Saved delivery addresses with add, edit, remove and set default (from the API). */
 export default function DeliveryAddressesPage() {
   usePageTitle('Delivery Addresses');
-  const { user, setUser } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
-  const addresses = user?.addresses ?? [];
+  const query = useAsync(() => shopApi.addresses(), []);
   const [editing, setEditing] = useState(null);
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
-
-  const open = (a) => { setEditing(a ? { ...EMPTY, ...a } : { ...EMPTY, recipient: `${user.firstName} ${user.lastName}`, phone: user.mobile }); setErrors({}); };
-  const set = (k) => (e) => setEditing((a) => ({ ...a, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-
-  const submit = async (e) => {
-    e.preventDefault();
-    const errs = validateAddress(editing);
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setSaving(true);
-    try {
-      const list = await saveAddress(addresses, editing);
-      setUser({ ...user, addresses: list });
-      toast(editing.id ? 'Address updated.' : 'Address added.');
-      setEditing(null);
-    } catch (err) {
-      toast(err.message, { tone: 'error' });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const remove = async (a) => {
     setBusyId(a.id);
-    const list = await deleteAddress(addresses, a.id);
-    setUser({ ...user, addresses: list });
-    setBusyId(null);
-    toast(`${a.label} address removed.`);
+    try {
+      await shopApi.deleteAddress(a.id);
+      toast(`${a.label} address removed.`);
+      query.reload();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const makeDefault = async (a) => {
     setBusyId(a.id);
-    const list = await saveAddress(addresses, { ...a, isDefault: true });
-    setUser({ ...user, addresses: list });
-    setBusyId(null);
+    try {
+      const { id, label, recipient, phone, line1, line2, suburb, city, province, postalCode } = a;
+      await shopApi.updateAddress(id, { label, recipient, phone, line1, line2: line2 || undefined, suburb: suburb || undefined, city, province, postalCode, isDefault: true });
+      query.reload();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
-    <AccountPage title="Delivery addresses" description="Save home or work addresses for faster checkout." actions={<Button icon="add" onClick={() => open(null)}>Add address</Button>}>
-      {addresses.length === 0 ? (
-        <EmptyState icon="location_on" title="No saved addresses" action={<Button onClick={() => open(null)}>Add your first address</Button>}>You can also collect from a Retail Point at checkout.</EmptyState>
-      ) : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-          {addresses.map((a, i) => (
-            <li key={a.id} className={`stagger-item bg-surface rounded-md p-lg sm:p-xl flex flex-col justify-between gap-lg ${a.isDefault ? 'border-2 border-primary' : 'border border-border'}`} style={{ '--i': i }}>
-              <div>
-                <div className="flex items-center gap-sm mb-sm">
-                  <h2 className="font-title text-title-md text-on-surface">{a.label}</h2>
-                  {a.isDefault && <Badge tone="primary" size="sm">Default</Badge>}
+    <AccountPage title="Delivery Addresses" description="Where we deliver your orders." actions={<Button icon="add" onClick={() => setEditing({})}>Add address</Button>}>
+      <AsyncState query={query}>
+        {({ items }) => items.length === 0 ? (
+          <EmptyState icon="home" title="No saved addresses" action={<Button onClick={() => setEditing({})}>Add your first address</Button>}>Add an address to check out faster.</EmptyState>
+        ) : (
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            {items.map((a) => (
+              <li key={a.id} className="bg-surface border border-border rounded-md p-lg flex flex-col justify-between gap-md">
+                <div>
+                  <p className="font-title text-body-medium text-on-surface mb-xs">{a.label} {a.isDefault && <Badge tone="info" size="sm" className="ml-xs">Default</Badge>}</p>
+                  <address className="not-italic font-body text-body-sm text-logo-slate">
+                    {a.recipient} · {a.phone}<br />{a.line1}{a.line2 && `, ${a.line2}`}<br />{a.suburb && `${a.suburb}, `}{a.city}, {a.province} {a.postalCode}
+                  </address>
                 </div>
-                <address className="not-italic font-body text-body-sm text-logo-slate space-y-[2px]">
-                  <span className="block text-on-surface">{a.recipient}</span>
-                  <span className="block">{a.line1}{a.line2 && `, ${a.line2}`}</span>
-                  <span className="block">{a.suburb}, {a.city}, {a.province}, {a.postalCode}</span>
-                  {a.phone && <span className="block tabular-nums">{a.phone}</span>}
-                  {a.instructions && <span className="block italic">“{a.instructions}”</span>}
-                </address>
-              </div>
-              <div className="flex flex-wrap items-center gap-md pt-md border-t border-border font-navigation text-navigation">
-                {!a.isDefault && <button type="button" disabled={busyId === a.id} onClick={() => makeDefault(a)} className="text-primary hover:underline disabled:opacity-50">Set as default</button>}
-                <button type="button" onClick={() => open(a)} className="text-primary hover:underline">Edit</button>
-                <button type="button" disabled={busyId === a.id} onClick={() => remove(a)} className="text-error hover:underline disabled:opacity-50 ml-auto">Remove</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit address' : 'Add a new address'} size="lg">
+                <div className="flex flex-wrap gap-sm">
+                  <Button variant="secondary" size="sm" icon="edit" onClick={() => setEditing(a)}>Edit</Button>
+                  {!a.isDefault && <Button variant="secondary" size="sm" loading={busyId === a.id} onClick={() => makeDefault(a)}>Make default</Button>}
+                  <Button variant="ghost" size="sm" icon="delete" loading={busyId === a.id} onClick={() => remove(a)}>Remove</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </AsyncState>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit address' : 'New address'} size="md" padded={false}>
         {editing && (
-          <form onSubmit={submit} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
-            <Field label="Address label" placeholder="Home, Work…" value={editing.label} onChange={set('label')} error={errors.label} required />
-            <Field label="Recipient full name" autoComplete="name" value={editing.recipient} onChange={set('recipient')} error={errors.recipient} required />
-            <Field className="sm:col-span-2" label="Street address" autoComplete="address-line1" value={editing.line1} onChange={set('line1')} error={errors.line1} required />
-            <Field className="sm:col-span-2" label="Complex, unit or building (optional)" autoComplete="address-line2" value={editing.line2} onChange={set('line2')} />
-            <Field label="Suburb" value={editing.suburb} onChange={set('suburb')} error={errors.suburb} required />
-            <Field label="City or town" autoComplete="address-level2" value={editing.city} onChange={set('city')} error={errors.city} required />
-            <Field as="select" label="Province" value={editing.province} onChange={set('province')}>
-              {PROVINCES.map((p) => <option key={p}>{p}</option>)}
-            </Field>
-            <Field label="Postal code" inputMode="numeric" maxLength={4} autoComplete="postal-code" value={editing.postalCode} onChange={set('postalCode')} error={errors.postalCode} required />
-            <Field label="Phone for the driver" type="tel" autoComplete="tel" value={editing.phone} onChange={set('phone')} error={errors.phone} />
-            <Field label="Delivery instructions (optional)" placeholder="Gate code, leave at reception…" value={editing.instructions} onChange={set('instructions')} />
-            <div className="sm:col-span-2"><Checkbox label="Make this my default delivery address" checked={editing.isDefault} onChange={set('isDefault')} /></div>
-            <div className="sm:col-span-2 flex justify-end gap-sm pt-md border-t border-border">
-              <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button type="submit" loading={saving}>Save address</Button>
-            </div>
-          </form>
+          <div className="p-xl">
+            <AddressForm
+              initial={editing.id ? editing : undefined}
+              defaultRecipient={user ? `${user.firstName} ${user.lastName}` : ''}
+              defaultPhone={user?.mobile ?? ''}
+              onCancel={() => setEditing(null)}
+              onSaved={() => { toast(editing.id ? 'Address updated.' : 'Address added.'); setEditing(null); query.reload(); }}
+            />
+          </div>
         )}
       </Modal>
     </AccountPage>

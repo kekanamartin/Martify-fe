@@ -11,14 +11,6 @@ import Skeleton from '../../components/ui/Skeleton';
 import { getVendorDashboard } from '../../services/vendorApi';
 import { formatDate, formatRand, plural } from '../../utils/format';
 
-/** Time left until the dispatch cut-off, e.g. "3 h 20 min" or "Overdue". */
-function dueIn(iso) {
-  if (!iso) return '—';
-  const mins = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
-  if (mins < 0) return 'Overdue';
-  return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
-}
-
 /** Vendor Central dashboard (Stitch "Vendor Dashboard (Sales Overview)"). */
 export default function VendorDashboardPage() {
   usePageTitle('Vendor Dashboard');
@@ -32,7 +24,7 @@ export default function VendorDashboardPage() {
   return (
     <PortalPage
       title="Sales overview"
-      description={data ? `${data.profile.storeName} · ${data.products.published} live products, ${data.products.pending} waiting for Martify review, ${data.products.drafts} drafts. Sales figures start with orders (next release).` : 'Loading…'}
+      description={data ? `${data.profile.storeName} · ${data.products.published} live products, ${data.products.pending} waiting for Martify review, ${data.products.drafts} drafts.` : 'Loading…'}
       actions={<Button icon="add" to="/vendor/products/new">Add product</Button>}
     >
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-md sm:gap-lg">
@@ -41,8 +33,8 @@ export default function VendorDashboardPage() {
         ) : (
           <>
             <StatCard index={0} icon="payments" label="Gross sales (30 days)" value={formatRand(data.gross30).replace('.00', '')} hint={`${data.orders30} orders`} to="/vendor/reports" />
-            <StatCard index={1} icon="local_shipping" label="Orders to pack" value={data.toProcess.length} hint={data.toProcess.length ? 'Pack and hand to Shipday' : 'All caught up'} to="/vendor/orders" />
-            <StatCard index={2} icon="account_balance_wallet" label="Available for payout" value={formatRand(data.available)} hint={`${formatRand(data.pending)} still clearing`} to="/vendor/payouts" />
+            <StatCard index={1} icon="local_shipping" label="Orders to pack" value={data.toProcess.length} hint={data.toProcess.length ? 'Waiting for you to process' : 'All caught up'} to="/vendor/orders" />
+            <StatCard index={2} icon="star" label="Store rating" value={data.profile.reviewCount ? Number(data.profile.rating).toFixed(1) : '—'} hint={`${plural(data.profile.reviewCount ?? 0, 'review')}`} to="/vendor/reviews" />
             <StatCard index={3} icon="inventory" label="Low stock" value={data.lowStock.length} hint={data.lowStock.length ? 'Restock soon' : 'Stock looks healthy'} to="/vendor/inventory" />
           </>
         )}
@@ -65,8 +57,7 @@ export default function VendorDashboardPage() {
             <ul className="space-y-sm font-body text-body-sm">
               {[
                 data.lowStock.length > 0 && { to: '/vendor/inventory', icon: 'inventory', text: `${plural(data.lowStock.length, 'product')} running low` },
-                data.unansweredReviews > 0 && { to: '/vendor/reviews', icon: 'rate_review', text: `${plural(data.unansweredReviews, 'review')} waiting for a reply` },
-                data.returnsToReview > 0 && { to: '/vendor/returns', icon: 'assignment_return', text: `${plural(data.returnsToReview, 'return')} inspected, decision needed` },
+                data.toProcess.length > 0 && { to: '/vendor/orders', icon: 'shopping_cart', text: `${plural(data.toProcess.length, 'parcel')} to process` },
                 { to: '/vendor/pricing', icon: 'sell', text: 'Nominate a product for One Day Only' },
               ].filter(Boolean).map((a) => (
                 <li key={a.to}>
@@ -94,13 +85,12 @@ export default function VendorDashboardPage() {
             {data.toProcess.map((o) => (
               <li key={o.id} className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_1.4fr_auto_auto] items-center gap-x-lg gap-y-xs px-lg py-md">
                 <div>
-                  <p className="font-body text-body-medium tabular-nums">#{o.id}</p>
-                  <p className="font-label text-label text-logo-slate">{o.customer}</p>
+                  <p className="font-body text-body-medium tabular-nums">#{o.subOrderNumber}</p>
+                  <p className="font-label text-label text-logo-slate">{formatDate(o.createdAt)}</p>
                 </div>
-                <p className="hidden md:block font-body text-body-sm text-on-surface truncate">{o.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}</p>
+                <p className="hidden md:block font-body text-body-sm text-on-surface truncate">{plural(o.units, 'unit')} · {formatRand(o.total)}</p>
                 <div className="justify-self-end md:justify-self-auto text-right">
-                  <StatusBadge status={o.status} size="sm" />
-                  <p className="font-label text-label text-tertiary mt-xs">Due in {dueIn(o.dispatchBy)}</p>
+                  <StatusBadge status={o.statusLabel} size="sm" />
                 </div>
                 <Button size="sm" to={`/vendor/orders/${o.id}`} className="col-span-2 md:col-span-1 justify-self-start">Process</Button>
               </li>
