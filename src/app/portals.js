@@ -54,7 +54,7 @@ export const portals = {
         title: 'Overview',
         items: [
           { to: '/vendor', icon: 'dashboard', label: 'Dashboard', end: true },
-          { preview: true, to: '/vendor/reports', icon: 'bar_chart', label: 'Reports' },
+          { to: '/vendor/reports', icon: 'bar_chart', label: 'Reports' },
         ],
       },
       {
@@ -62,17 +62,17 @@ export const portals = {
         items: [
           { to: '/vendor/products', icon: 'inventory_2', label: 'Products' },
           { to: '/vendor/inventory', icon: 'warehouse', label: 'Inventory' },
-          { preview: true, to: '/vendor/pricing', icon: 'sell', label: 'Pricing & Promos' },
+          { to: '/vendor/pricing', icon: 'sell', label: 'Pricing & Promos' },
         ],
       },
       {
         title: 'Orders & Fulfilment',
         items: [
-          { preview: true, to: '/vendor/orders', icon: 'shopping_cart', label: 'Incoming Orders' },
+          { to: '/vendor/orders', icon: 'shopping_cart', label: 'Incoming Orders' },
           { preview: true, to: '/vendor/send-stock', icon: 'local_shipping', label: 'Warehouse Inbound' },
           { to: '/vendor/shipping', icon: 'tune', label: 'Shipping Settings' },
           { preview: true, to: '/vendor/returns', icon: 'assignment_return', label: 'Returns' },
-          { preview: true, to: '/vendor/reviews', icon: 'star', label: 'Customer Reviews' },
+          { to: '/vendor/reviews', icon: 'star', label: 'Customer Reviews' },
         ],
       },
       {

@@ -92,7 +92,8 @@ const STATUS_POOL = [
 export const orders = Array.from({ length: 34 }, (_, i) => {
   const customer = customers[i % customers.length];
   const lines = Array.from({ length: 1 + Math.floor(rand() * 2.4) }, () => {
-    const p = pick(products);
+    // The live catalogue cache may still be empty when this module first loads.
+    const p = pick(products) ?? { id: 'sample-product', name: 'Sample product', vendorId: 'sample-vendor', price: 0 };
     return { productId: p.id, name: p.name, vendorId: p.vendorId, qty: rand() > 0.8 ? 2 : 1, price: p.price };
   });
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);

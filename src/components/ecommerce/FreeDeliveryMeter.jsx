@@ -1,11 +1,13 @@
 import PropTypes from 'prop-types';
 import Icon from '../ui/Icon';
-import { settings } from '../../data/mockSettings';
 import { formatRand } from '../../utils/format';
 
-/** "Spend R X more for free delivery" progress bar. */
-export default function FreeDeliveryMeter({ remaining }) {
-  const pct = Math.min(100, ((settings.freeDeliveryThreshold - remaining) / settings.freeDeliveryThreshold) * 100);
+/** "Spend R X more for free delivery" progress bar, from the server totals. */
+export default function FreeDeliveryMeter({ totals }) {
+  const threshold = totals.freeDeliveryThreshold;
+  if (!threshold || threshold <= 0) return null;
+  const remaining = totals.amountToFreeDelivery ?? 0;
+  const pct = Math.max(0, Math.min(100, ((threshold - remaining) / threshold) * 100));
   return (
     <div className="rounded-md bg-muted px-lg py-md">
       <p className="flex items-center gap-sm font-body text-body-sm text-on-surface mb-sm">
@@ -23,4 +25,6 @@ export default function FreeDeliveryMeter({ remaining }) {
   );
 }
 
-FreeDeliveryMeter.propTypes = { remaining: PropTypes.number.isRequired };
+FreeDeliveryMeter.propTypes = {
+  totals: PropTypes.shape({ freeDeliveryThreshold: PropTypes.number, amountToFreeDelivery: PropTypes.number }).isRequired,
+};

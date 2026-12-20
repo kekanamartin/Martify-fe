@@ -8,7 +8,7 @@
 export const PORTAL_ACCESS = {
   account: ['account.self'],
   vendor: ['vendor.portal'],
-  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage'],
+  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage', 'orders.read', 'payments.read', 'reports.read', 'support.manage', 'reviews.moderate', 'promotions.manage', 'retailpoints.manage', 'notifications.manage'],
   warehouse: ['warehouse.portal'],
   dc: ['dc.portal'],
   retail: ['retailpoint.portal'],
@@ -30,6 +30,14 @@ export const ADMIN_ITEM_ACCESS = {
   '/admin/staff': ['staff.read', 'staff.manage'],
   '/admin/website-settings': ['website.manage'],
   '/admin/audit-logs': ['audit.read'],
+  '/admin/orders': ['orders.read'],
+  '/admin/payments': ['payments.read'],
+  '/admin/promotions': ['promotions.manage'],
+  '/admin/reviews': ['reviews.moderate'],
+  '/admin/support': ['support.manage'],
+  '/admin/notification-templates': ['notifications.manage'],
+  '/admin/retail-points': ['retailpoints.manage'],
+  '/admin/reports': ['reports.read'],
 };
 
 export const can = (user, perms) => !perms || perms.length === 0 || Boolean(user?.permissions?.some((p) => perms.includes(p)));

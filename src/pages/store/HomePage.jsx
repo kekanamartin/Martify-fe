@@ -9,7 +9,8 @@ import SectionHeader from '../../components/ui/SectionHeader';
 import Skeleton from '../../components/ui/Skeleton';
 import ProductGrid from '../../components/ecommerce/ProductGrid';
 import CountdownTimer from '../../components/ecommerce/CountdownTimer';
-import { getCategories, getOneDayOnly, getProducts, getVendors, subscribeNewsletter } from '../../services/apiStubs';
+import { getCategories, getProducts, getVendors, subscribeNewsletter } from '../../services/apiStubs';
+import { promotionProducts, shopApi } from '../../services/shopApi';
 import { featuredInterests } from '../../data/mockCategories';
 import { settings } from '../../data/mockSettings';
 import { useToast } from '../../context/ToastContext';
@@ -30,7 +31,12 @@ export default function HomePage() {
   usePageTitle('Home');
   const { toast } = useToast();
   const categories = useAsync(() => getCategories(), []);
-  const oneDay = useAsync(() => getOneDayOnly(), []);
+  const promos = useAsync(() => shopApi.promotions(), []);
+  const dealProducts = promotionProducts(promos.data?.items.filter((p) => p.type === 'TODAYS_DEAL') ?? []);
+  const offerProducts = promotionProducts(promos.data?.items.filter((p) => p.type === 'SPECIAL_OFFER') ?? []);
+  const oneDayPromos = promos.data?.items.filter((p) => p.type === 'ONE_DAY_ONLY') ?? [];
+  const oneDayProducts = promotionProducts(oneDayPromos);
+  const oneDayEnds = oneDayPromos.map((p) => p.endsAt).sort()[0];
   const vendors = useAsync(() => getVendors({ featured: true }), []);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
@@ -138,40 +144,51 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="max-w-7xl mx-auto px-lg sm:px-xl py-2xl sm:py-3xl">
-        <SectionHeader title="Today's Deals" linkTo="/deals/today" linkLabel="View all deals">
-          <Badge tone="promo">Refreshed daily</Badge>
-        </SectionHeader>
-        <ProductShelf params={{ collection: 'deal', sort: 'featured' }} />
-      </section>
+      {(promos.loading || dealProducts.length > 0) && (
+        <section className="max-w-7xl mx-auto px-lg sm:px-xl py-2xl sm:py-3xl">
+          <SectionHeader title="Today's Deals" linkTo="/deals/today" linkLabel="View all deals">
+            <Badge tone="promo">Live offers</Badge>
+          </SectionHeader>
+          <ProductGrid products={dealProducts.slice(0, 4)} loading={promos.loading && !promos.data} skeletons={4} />
+        </section>
+      )}
 
       {/* One Day Only band */}
-      <section className="w-full bg-secondary text-on-secondary py-2xl sm:py-3xl">
-        <div className="max-w-7xl mx-auto px-lg sm:px-xl">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-lg mb-xl">
-            <div>
-              <Badge tone="promo" className="mb-md">24-hour flash event</Badge>
-              <h2 className="font-display text-hero-display-mobile sm:text-section-display">One Day Only</h2>
-              <p className="font-body text-body opacity-85 mt-xs">Ends at midnight or when stock runs out.</p>
+      {oneDayProducts.length > 0 && (
+        <section className="w-full bg-secondary text-on-secondary py-2xl sm:py-3xl">
+          <div className="max-w-7xl mx-auto px-lg sm:px-xl">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-lg mb-xl">
+              <div>
+                <Badge tone="promo" className="mb-md">24-hour flash event</Badge>
+                <h2 className="font-display text-hero-display-mobile sm:text-section-display">One Day Only</h2>
+                <p className="font-body text-body opacity-85 mt-xs">Ends when the timer runs out or stock sells out.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-lg">
+                {oneDayEnds && <CountdownTimer endsAt={oneDayEnds} tone="dark" />}
+                <Button variant="inverse" to="/deals/one-day-only" iconRight="arrow_forward">Shop flash deals</Button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-lg">
-              {oneDay.data && <CountdownTimer endsAt={oneDay.data.endsAt} tone="dark" />}
-              <Button variant="inverse" to="/deals/one-day-only" iconRight="arrow_forward">Shop flash deals</Button>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-md sm:gap-xl">
+              {oneDayProducts.slice(0, 4).map((p, i) => (
+                <Link key={p.id} to={`/product/${p.id}`} className="group stagger-item flex gap-md items-center rounded-md bg-on-secondary/10 hover:bg-on-secondary/15 p-md transition-colors duration-state-change" style={{ '--i': i }}>
+                  <img src={p.images?.[0] ?? p.image} alt="" loading="lazy" className="w-16 h-16 rounded object-cover shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block font-body text-body-sm line-clamp-2">{p.name}</span>
+                    <span className="block font-title text-body-medium tabular-nums mt-xs">R{p.price.toLocaleString('en-ZA')}</span>
+                  </span>
+                </Link>
+              ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-md sm:gap-xl">
-            {(oneDay.data?.items ?? []).slice(0, 4).map((p, i) => (
-              <Link key={p.id} to={`/product/${p.id}`} className="group stagger-item flex gap-md items-center rounded-md bg-on-secondary/10 hover:bg-on-secondary/15 p-md transition-colors duration-state-change" style={{ '--i': i }}>
-                <img src={p.images[0]} alt="" loading="lazy" className="w-16 h-16 rounded object-cover shrink-0" />
-                <span className="min-w-0">
-                  <span className="block font-body text-body-sm line-clamp-2">{p.name}</span>
-                  <span className="block font-title text-body-medium tabular-nums mt-xs">R{p.price.toLocaleString('en-ZA')}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {offerProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-lg sm:px-xl py-2xl sm:py-3xl">
+          <SectionHeader title="Special Offers" linkTo="/special-offers" linkLabel="See all offers" />
+          <ProductGrid products={offerProducts.slice(0, 4)} />
+        </section>
+      )}
 
       {/* Best Sellers */}
       {show.showBestSellers && (

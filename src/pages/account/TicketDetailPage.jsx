@@ -1,106 +1,74 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import AccountPage from '../../components/portal/PortalPage';
-import StatusBadge from '../../components/portal/StatusBadge';
+import AsyncState from '../../components/ui/AsyncState';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Icon from '../../components/ui/Icon';
-import Skeleton from '../../components/ui/Skeleton';
-import EmptyState from '../../components/ui/EmptyState';
-import { getTicket, replyToTicket, resolveTicket } from '../../services/accountApi';
+import Field from '../../components/ui/Field';
+import { shopApi } from '../../services/shopApi';
+import { TICKET_STATUS } from '../../utils/status';
 import { useToast } from '../../context/ToastContext';
-import { cx, formatDate, formatDateTime } from '../../utils/format';
+import { cx, formatDateTime } from '../../utils/format';
 
-/** Ticket conversation with reply box (Stitch "Ticket Detail"). */
+/** Account › Ticket: the conversation with Martify Support, with a reply box. */
 export default function TicketDetailPage() {
   const { ticketId } = useParams();
-  const { toast } = useToast();
-  const { data, loading, error } = useAsync(() => getTicket(ticketId), [ticketId]);
-  const [ticket, setTicket] = useState(null);
-  const [reply, setReply] = useState('');
-  const [sending, setSending] = useState(false);
-  const endRef = useRef(null);
-  const t = ticket ?? data;
   usePageTitle(`Ticket ${ticketId}`);
-
-  useEffect(() => { if (ticket) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [ticket]);
-
-  if (error) return <AccountPage title="Ticket not found"><EmptyState icon="support_agent" title="We couldn't find that ticket" action={<Button to="/account/tickets">Back to tickets</Button>} /></AccountPage>;
+  const { toast } = useToast();
+  const query = useAsync(() => shopApi.ticket(ticketId), [ticketId]);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
   const send = async (e) => {
     e.preventDefault();
-    if (!reply.trim()) return;
     setSending(true);
+    setError('');
     try {
-      setTicket(await replyToTicket(ticketId, reply));
-      setReply('');
-      toast('Reply sent to Martify Support.');
+      await shopApi.replyTicket(ticketId, message);
+      setMessage('');
+      toast('Reply sent.');
+      query.reload();
     } catch (err) {
-      toast(err.message, { tone: 'error' });
+      setError(err.fields?.message ?? err.message);
     } finally {
       setSending(false);
     }
   };
 
-  const resolve = async () => {
-    setTicket(await resolveTicket(ticketId));
-    toast('Ticket marked as resolved.');
-  };
-
   return (
-    <AccountPage
-      crumbs={[{ label: 'Support tickets', to: '/account/tickets' }, { label: `#${ticketId}` }]}
-      title={t?.subject ?? 'Loading…'}
-      description={t && <>#{t.id}{t.orderId && <> · Order <Link to={`/account/orders/${t.orderId}`} className="text-primary hover:underline">#{t.orderId}</Link></>} · Opened {formatDate(t.createdAt)}</>}
-      actions={t && (
-        <>
-          <StatusBadge status={t.status} />
-          {t.status !== 'Resolved' && <Button variant="secondary" size="sm" icon="check_circle" onClick={resolve}>Mark as resolved</Button>}
-        </>
-      )}
-    >
-      {loading || !t ? (
-        <Skeleton className="h-64" />
-      ) : (
-        <>
-          <ol className="space-y-lg" aria-label="Conversation">
-            {t.messages.map((m, i) => {
-              const mine = m.from === 'customer';
-              return (
-                <li key={m.id} className={cx('flex gap-md stagger-item', mine && 'flex-row-reverse')} style={{ '--i': i }}>
-                  <span className={cx('w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 font-label text-label', mine ? 'bg-secondary text-on-secondary' : 'bg-primary text-on-primary')} aria-hidden="true">
-                    {mine ? m.author.split(' ').map((w) => w[0]).join('') : <Icon name="support_agent" className="text-title-md" />}
-                  </span>
-                  <div className={cx('max-w-[85%] sm:max-w-[75%] rounded-lg p-lg', mine ? 'bg-muted rounded-tr-sm' : 'bg-surface border border-border rounded-tl-sm')}>
-                    <p className="font-label text-label text-logo-slate mb-xs">
-                      <span className="text-on-surface font-medium">{mine ? `${m.author} (you)` : m.author}</span>{m.role && ` · ${m.role}`} · {formatDateTime(m.at)}
-                    </p>
-                    <p className="font-body text-body-sm text-on-surface whitespace-pre-line">{m.body}</p>
-                    {m.attachments?.length > 0 && (
-                      <ul className="mt-sm flex flex-wrap gap-xs">
-                        {m.attachments.map((a) => <li key={a} className="inline-flex items-center gap-xs rounded-full bg-surface border border-border px-sm py-xs font-label text-label"><Icon name="attach_file" className="text-body-sm" />{a}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          <div ref={endRef} />
-          {t.status === 'Resolved' ? (
-            <p className="rounded-md bg-muted px-lg py-md font-body text-body-sm text-on-surface">This ticket is resolved. Reply below if you still need help and we'll reopen it.</p>
-          ) : null}
-          <form onSubmit={send} className="bg-surface border border-border rounded-md p-lg space-y-md">
-            <label htmlFor="reply" className="font-navigation text-navigation text-on-surface">Write a reply</label>
-            <textarea id="reply" rows={4} value={reply} onChange={(e) => setReply(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(e); }} className="mf-input w-full rounded-md border border-border px-lg py-sm font-body text-body-sm focus:border-primary focus:ring-0" />
-            <div className="flex items-center justify-between gap-md">
-              <span className="hidden sm:inline font-label text-label text-logo-slate">Ctrl/⌘ + Enter to send</span>
-              <Button type="submit" icon="send" loading={sending} disabled={!reply.trim()}>Send reply</Button>
+    <AccountPage title={`Ticket ${ticketId}`} crumbs={[{ label: 'Support Tickets', to: '/account/tickets' }, { label: ticketId }]}>
+      <AsyncState query={query}>
+        {(t) => (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-md">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">{t.subject}</h2>
+                <p className="font-label text-label text-logo-slate">{t.category}{t.orderNumber && ` · Order ${t.orderNumber}`} · Opened {formatDateTime(t.createdAt)}</p>
+              </div>
+              <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>
             </div>
-          </form>
-        </>
-      )}
+            <ol className="space-y-md" aria-label="Messages">
+              {t.messages.map((m) => (
+                <li key={m.id} className={cx('max-w-[90%] rounded-md p-md font-body text-body-sm', m.from === 'customer' ? 'ml-auto bg-primary text-on-primary' : 'bg-muted text-on-surface')}>
+                  <p className="font-label text-label opacity-80 mb-xs">{m.from === 'customer' ? 'You' : m.author} · {formatDateTime(m.createdAt)}</p>
+                  <p className="whitespace-pre-line">{m.body}</p>
+                </li>
+              ))}
+            </ol>
+            {t.status === 'CLOSED' ? (
+              <p className="rounded-md bg-muted px-lg py-md font-body text-body-sm text-logo-slate">This ticket is closed. <a className="text-primary underline" href="/account/tickets/new">Create a new ticket</a> if you still need help.</p>
+            ) : (
+              <form onSubmit={send} noValidate className="space-y-md">
+                <Field as="textarea" rows={4} label="Your reply" value={message} onChange={(e) => setMessage(e.target.value)} error={error} />
+                <div className="flex justify-end"><Button type="submit" loading={sending} disabled={!message.trim()}>Send reply</Button></div>
+              </form>
+            )}
+          </>
+        )}
+      </AsyncState>
     </AccountPage>
   );
 }
