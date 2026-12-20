@@ -37,7 +37,7 @@ function ShipmentModal({ id, simulator, onClose, onChanged }) {
               <DetailList items={[['Kind', label(s.kind)], ['Order', s.orderNumber], ['From', s.from], ['To', s.to], ['Attempt', s.attempt], ['Driver', s.driver ? `${s.driver.name}` : 'Not assigned'], ['Provider reference', s.providerOrderId ?? 'Not sent to the provider yet'], ['Parcel status', s.parcelStatusLabel], s.failureReason && ['Failure reason', s.failureReason]]} />
               {s.pod && (
                 <Section title="Proof of delivery">
-                  <p className="font-body text-body-sm">Received by {s.pod.name || 'not recorded'} · {formatDateTime(s.pod.at)}{s.pod.note ? ` · ${s.pod.note}` : ''}</p>
+                  <p className="font-body text-body-sm">{[s.pod.name ? `Received by ${s.pod.name}` : 'Delivered', formatDateTime(s.pod.at), s.pod.note].filter(Boolean).join(' · ')}</p>
                   {s.pod.hasPhoto && <Button size="sm" variant="secondary" icon="image" loading={busy === 'pod'} onClick={() => run('pod', () => downloadFile(`/admin/logistics/shipments/${s.id}/pod-photo`, undefined, `proof-${s.trackingNumber}.jpg`))}>Download photo</Button>}
                 </Section>
               )}

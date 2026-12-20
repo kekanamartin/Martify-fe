@@ -73,7 +73,7 @@ export default function DeliveryTaskPage() {
                 </Section>
               )}
               {t.failureReason && <p className="font-body text-body-sm text-error">Last problem: {t.failureReason}</p>}
-              {t.pod && <Section title="Proof of delivery"><p className="font-body text-body-sm">Received by {t.pod.name || 'not recorded'} · {formatDateTime(t.pod.at)}{t.pod.note ? ` · ${t.pod.note}` : ''}</p></Section>}
+              {t.pod && <Section title="Proof of delivery"><p className="font-body text-body-sm">{[t.pod.name ? `Received by ${t.pod.name}` : 'Delivered', formatDateTime(t.pod.at), t.pod.note].filter(Boolean).join(' · ')}</p></Section>}
               {!closed && (
                 <div className="grid gap-md">
                   {['CREATED', 'ASSIGNED'].includes(t.status) && <Button size="lg" icon="inventory_2" loading={busy === 'pickup'} onClick={() => step('pickup', () => driver.pickup(t.id), 'Marked as picked up.')}>I have picked it up</Button>}

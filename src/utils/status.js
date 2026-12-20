@@ -15,7 +15,13 @@ export function paymentTone(state) {
 
 export const PAYMENT_LABELS = { UNPAID: 'Unpaid', PAID: 'Paid', FAILED: 'Payment failed', PARTIALLY_REFUNDED: 'Partly refunded', REFUNDED: 'Refunded' };
 
-export const ROLE_LABELS = { CUSTOMER: 'Customer', VENDOR: 'Vendor', ADMIN: 'Martify staff', PAYFAST: 'PayFast', SYSTEM: 'System' };
+export const ROLE_LABELS = {
+  CUSTOMER: 'Customer', VENDOR: 'Vendor', ADMIN: 'Martify staff', PAYFAST: 'PayFast', SYSTEM: 'System',
+  WAREHOUSE: 'Warehouse', DC: 'Distribution centre', RETAIL_POINT: 'Retail Point', SHIPDAY: 'Courier', DRIVER: 'Courier',
+};
+
+/** Reasons written by the system for its own bookkeeping; customers do not need to see them. */
+export const hiddenReason = (reason) => !reason || /^Derived from /i.test(reason);
 
 /** Staff see the ticket from the other side: "Waiting for customer" where the customer sees "Waiting for you". */
 export const ADMIN_TICKET_STATUS = {

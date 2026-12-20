@@ -84,7 +84,9 @@ export default function WarehouseReceivingPage() {
                         <span>Expected <b>{i.expected}</b></span>
                         <span className="text-success">Good <b>{i.received}</b></span>
                         <span className={i.damaged ? 'text-error' : ''}>Damaged <b>{i.damaged}</b></span>
-                        <span className={i.short ? 'text-error' : ''}>Short <b>{i.short}</b></span>
+                        {!s.completedAt && i.received + i.damaged === 0
+                          ? <span className="text-logo-slate">Not received yet</span>
+                          : <span className={i.short ? 'text-error' : ''}>Short <b>{i.short}</b></span>}
                         <Button size="sm" variant="secondary" icon="print" onClick={() => run(`l${i.id}`, () => wh.labels({ productId: i.productId, variantId: i.variantId, copies: Math.max(1, i.expected) }), 'Labels downloaded.')} loading={busy === `l${i.id}`}>Labels</Button>
                       </div>
                     </li>

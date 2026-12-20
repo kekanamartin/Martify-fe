@@ -3,7 +3,8 @@ import ServerTable from '../portal/ServerTable';
 import usePaged from '../../hooks/usePaged';
 import { wh } from '../../services/logisticsApi';
 import { formatDateTime } from '../../utils/format';
-import { label } from './status';
+import Badge from '../ui/Badge';
+import { label, tone } from './status';
 
 /** Paged list of warehouse parcels in one stage. `onOpen` is called with the parcel. */
 export default function ParcelQueue({ view, onOpen, extra, empty, emptyText }) {
@@ -17,6 +18,7 @@ export default function ParcelQueue({ view, onOpen, extra, empty, emptyText }) {
         { key: 'units', header: 'Units', align: 'right' },
         { key: 'weight', header: 'Weight', align: 'right', render: (p) => `${p.packedWeightKg ?? p.weightKg ?? '–'} kg` },
         { key: 'paidAt', header: 'Paid', render: (p) => formatDateTime(p.paidAt) },
+        ...(view === 'dispatched' ? [{ key: 'status', header: 'Status', render: (p) => <Badge tone={tone(p.status)}>{p.statusLabel}</Badge> }] : []),
         ...(extra ?? []),
       ]} />
   );

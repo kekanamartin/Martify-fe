@@ -24,8 +24,12 @@ export default function VendorInboundNewPage() {
   const [form, setForm] = useState({ warehouseId: '', carrier: '', expectedAt: '', notes: '' });
   const [lines, setLines] = useState([{ key: 1, productId: '', variantId: '', quantity: '' }]);
   const [errors, setErrors] = useState({});
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const setLine = (key, patch) => setLines((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); if (k === 'warehouseId') setErrors((e) => ({ ...e, warehouseId: undefined })); };
+  // Editing a line clears its own messages and the "listed twice" message, which is checked again on the next send.
+  const setLine = (key, patch) => {
+    setLines((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+    setErrors((e) => ({ ...e, form: undefined, [`p${key}`]: undefined, [`v${key}`]: undefined, [`q${key}`]: undefined }));
+  };
   const addLine = () => setLines((l) => [...l, { key: Math.max(...l.map((x) => x.key)) + 1, productId: '', variantId: '', quantity: '' }]);
 
   const submit = async (e) => {
@@ -41,7 +45,9 @@ export default function VendorInboundNewPage() {
       if (!Number.isInteger(q) || q < 1) err[`q${l.key}`] = 'Enter a whole number, at least 1.';
       if (p && Number.isInteger(q) && q >= 1) items.push({ productId: p.uuid, ...(l.variantId ? { variantId: l.variantId } : {}), quantity: q });
     });
-    if (new Set(lines.map((l) => `${l.productId}|${l.variantId}`)).size !== lines.length) err.form = 'The same product is listed twice. Add its units on one line.';
+    // Only products that were really chosen count; an empty line is never a duplicate.
+    const chosen = lines.filter((l) => l.productId).map((l) => `${l.productId}|${l.variantId || ''}`);
+    if (new Set(chosen).size !== chosen.length) err.form = 'The same product is listed twice. Add its units on one line.';
     setErrors(err);
     if (Object.keys(err).length) return;
     const body = { warehouseId: form.warehouseId, items, ...(form.carrier ? { carrier: form.carrier } : {}), ...(form.notes ? { notes: form.notes } : {}), ...(form.expectedAt ? { expectedAt: new Date(`${form.expectedAt}T12:00:00+02:00`).toISOString() } : {}) };
@@ -87,7 +93,7 @@ export default function VendorInboundNewPage() {
                             </Field>
                           ) : <div className="hidden sm:block" />}
                           <Field label="Units" type="number" min="1" inputMode="numeric" value={l.quantity} onChange={(e) => setLine(l.key, { quantity: e.target.value })} error={errors[`q${l.key}`]} />
-                          <div className="sm:pt-[26px]">{lines.length > 1 && <Button type="button" variant="ghost" icon="delete" aria-label="Remove this line" onClick={() => setLines((x) => x.filter((y) => y.key !== l.key))} />}</div>
+                          <div className="sm:pt-[26px]">{lines.length > 1 && <Button type="button" variant="ghost" icon="delete" aria-label="Remove this line" onClick={() => { setLines((x) => x.filter((y) => y.key !== l.key)); setErrors((e) => ({ ...e, form: undefined })); }} />}</div>
                         </div>
                       );
                     })}

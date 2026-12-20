@@ -28,12 +28,14 @@ function ReturnForm({ eligibility: e }) {
 
   const com = reason === 'CHANGE_OF_MIND';
   const allowed = e.items.filter((i) => i.returnable > 0 && (!com || i.changeOfMindAllowed));
+  // Each item starts at 1 unit (or the most that can still be returned, if that is less). Set it to 0 to leave an item out.
+  const unitsOf = (i) => qty[i.orderItemId] ?? String(Math.min(1, i.returnable));
   const submit = async (ev) => {
     ev.preventDefault();
     const err = {};
-    const items = allowed.map((i) => ({ orderItemId: i.orderItemId, quantity: Number(qty[i.orderItemId] || 0) })).filter((i) => i.quantity > 0);
+    const items = allowed.map((i) => ({ orderItemId: i.orderItemId, quantity: Number(unitsOf(i) || 0) })).filter((i) => i.quantity > 0);
     if (!items.length) err.items = 'Choose at least one item and how many.';
-    if (allowed.some((i) => Number(qty[i.orderItemId] || 0) > i.returnable)) err.items = 'You cannot return more units than you bought.';
+    if (allowed.some((i) => Number(unitsOf(i) || 0) > i.returnable)) err.items = 'You cannot return more units than you bought.';
     if (!com && details.trim().length < 5) err.details = 'Please tell us what is wrong.';
     if (method === 'RETAIL_POINT_DROP_OFF' && !rpId) err.rp = 'Choose the Retail Point where you will drop it off.';
     setErrors(err);
@@ -59,7 +61,7 @@ function ReturnForm({ eligibility: e }) {
         {allowed.map((i) => (
           <div key={i.orderItemId} className="flex items-center justify-between gap-md border border-border rounded-md p-md">
             <span className="font-body text-body-sm">{i.name}<span className="block font-label text-label text-logo-slate">You can return up to {i.returnable}</span></span>
-            <Field label="Units" aria-label={`Units of ${i.name}`} type="number" min="0" max={i.returnable} inputMode="numeric" value={qty[i.orderItemId] ?? ''} onChange={(ev) => setQty((q) => ({ ...q, [i.orderItemId]: ev.target.value }))} className="w-24" />
+            <Field label="Units" aria-label={`Units of ${i.name}`} type="number" min="0" max={i.returnable} inputMode="numeric" value={unitsOf(i)} onChange={(ev) => setQty((q) => ({ ...q, [i.orderItemId]: ev.target.value }))} className="w-24" />
           </div>
         ))}
         {errors.items && <p role="alert" className="font-label text-label text-error">{errors.items}</p>}

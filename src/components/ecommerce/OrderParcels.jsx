@@ -5,7 +5,7 @@ import Button from '../ui/Button';
 import Icon from '../ui/Icon';
 import Timeline from '../ops/Timeline';
 import CollectionPanel from './CollectionPanel';
-import { ROLE_LABELS, statusTone } from '../../utils/status';
+import { ROLE_LABELS, hiddenReason, statusTone } from '../../utils/status';
 import { formatDateTime, formatRand } from '../../utils/format';
 
 /** Time-stamped status history, newest first. */
@@ -23,7 +23,7 @@ export function StatusHistory({ history, label = 'Status history' }) {
             <span className="text-on-surface font-medium">{h.label}</span>
             <span className="text-logo-slate tabular-nums"> · {formatDateTime(h.at)}</span>
             {h.by && <span className="text-logo-slate"> · {ROLE_LABELS[h.by] ?? h.by}</span>}
-            {h.reason && <span className="block text-logo-slate">{h.reason}</span>}
+            {!hiddenReason(h.reason) && <span className="block text-logo-slate">{h.reason}</span>}
           </li>
         ))}
       </ol>

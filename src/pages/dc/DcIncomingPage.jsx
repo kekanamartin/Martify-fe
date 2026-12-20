@@ -30,7 +30,7 @@ export default function DcIncomingPage() {
       <Section title="Scan in">
         {dcs.length > 1 && <Field as="select" label="Centre" value={dcId} onChange={(e) => setDcId(e.target.value)} className="max-w-sm"><option value="">All my centres</option>{dcs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Field>}
         <Switch checked={damaged} onChange={setDamaged} label="The parcel looks damaged" />
-        <ScanBox label="Scan the parcel label or type the tracking number" placeholder="MTF-…" onScan={onScan} />
+        <ScanBox label="Scan the parcel label or type the tracking number (it starts with MTR)" placeholder="MTR…" onScan={onScan} />
       </Section>
       <Section title="Still on the way">
         <ServerTable query={incoming.query} onPage={incoming.setPage} empty="Nothing on the way" emptyText="Parcels dispatched from a warehouse to this centre appear here." emptyIcon="local_shipping"

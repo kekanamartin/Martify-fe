@@ -40,7 +40,7 @@ export default function RetailIncomingPage() {
       <Section title="Scan a parcel">
         <Switch checked={shelf} onChange={setShelf} label="Put it on the shelf now" description="The customer gets their collection code straight away." />
         <Switch checked={damaged} onChange={setDamaged} label="The parcel is damaged" />
-        <ScanBox label="Scan the parcel label or type the tracking number" placeholder="MTF-…" onScan={onScan} />
+        <ScanBox label="Scan the parcel label or type the tracking number (it starts with MTR)" placeholder="MTR…" onScan={onScan} />
       </Section>
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'expected', label: 'On the way' }, { value: 'received', label: 'Received, not on shelf' }]} />
       <ServerTable query={list.query} onPage={list.setPage} empty={tab === 'expected' ? 'No parcels on the way' : 'No parcels waiting for the shelf'} emptyIcon="move_to_inbox" emptyText="Parcels appear here when the distribution centre sends them."
