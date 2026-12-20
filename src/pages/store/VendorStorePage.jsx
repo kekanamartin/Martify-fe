@@ -42,7 +42,7 @@ export default function VendorStorePage() {
                 <h1 className="font-display text-hero-display-mobile sm:text-hero-display mb-sm">{vendor.name}</h1>
                 <p className="font-body text-body opacity-90 max-w-xl mb-lg">{vendor.about}</p>
                 <dl className="flex flex-wrap gap-x-xl gap-y-sm font-body text-body-sm">
-                  <div><dt className="font-label text-label opacity-70">Rating</dt><dd className="tabular-nums">★ {vendor.rating} · {vendor.reviewCount.toLocaleString('en-ZA')} reviews</dd></div>
+                  {vendor.rating > 0 && vendor.reviewCount > 0 && <div><dt className="font-label text-label opacity-70">Rating</dt><dd className="tabular-nums">★ {Number(vendor.rating).toFixed(1)} · {vendor.reviewCount.toLocaleString('en-ZA')} reviews</dd></div>}
                   <div><dt className="font-label text-label opacity-70">Based in</dt><dd>{vendor.city}, {vendor.province}</dd></div>
                   <div><dt className="font-label text-label opacity-70">On Martify since</dt><dd>{formatDate(vendor.joined, { month: 'long', year: 'numeric' })}</dd></div>
                 </dl>

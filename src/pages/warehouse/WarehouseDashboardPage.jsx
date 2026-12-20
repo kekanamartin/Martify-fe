@@ -1,67 +1,52 @@
-import { Link } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import PortalPage from '../../components/portal/PortalPage';
 import StatCard from '../../components/portal/StatCard';
-import AlertList from '../../components/ops/AlertList';
-import Button from '../../components/ui/Button';
-import Icon from '../../components/ui/Icon';
-import Skeleton from '../../components/ui/Skeleton';
-import { getEvents, getWarehouseDashboard } from '../../services/opsApi';
-import { formatDateTime } from '../../utils/format';
+import AsyncState from '../../components/ui/AsyncState';
+import OpsList from '../../components/ops/OpsList';
+import Section from '../../components/ops/Section';
+import { wh } from '../../services/logisticsApi';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../app/access';
 
-const FLOW = [
-  ['/warehouse/incoming', 'local_shipping', 'Incoming'], ['/warehouse/receiving', 'qr_code_scanner', 'Receive'], ['/warehouse/allocation', 'account_tree', 'Allocate'],
-  ['/warehouse/picking', 'shopping_basket', 'Pick'], ['/warehouse/packing', 'package_2', 'Pack'], ['/warehouse/dispatch', 'local_shipping', 'Dispatch'],
-];
+const LOW = 5;
 
-/** Warehouse overview (Stitch "Warehouse Dashboard Overview") for the Gauteng pilot warehouse. */
+/** Warehouse dashboard: what is waiting to be picked, packed, dispatched and received, and what is low on stock. */
 export default function WarehouseDashboardPage() {
-  usePageTitle('Warehouse Dashboard');
-  const { data } = useAsync(() => Promise.all([getWarehouseDashboard(), getEvents('WH-GP-01')]), []);
-  const [dash, events] = data ?? [];
-  const s = dash?.stats;
+  usePageTitle('Warehouse dashboard');
+  const { user } = useAuth();
+  const me = useAsync(() => wh.me(), []);
+  const packed = useAsync(() => wh.parcels({ view: 'packed', pageSize: 1 }), []);
+  const stock = useAsync(() => wh.stock({ pageSize: 100 }), []);
+  const low = { ...stock, data: stock.data && { items: stock.data.items.filter((s) => s.available <= LOW).slice(0, 10) } };
+  const fulfil = can(user, ['warehouse.fulfil']);
 
   return (
-    <PortalPage title={dash ? `${dash.warehouse.name} (${dash.warehouse.id})` : 'Warehouse'} description={dash && `${dash.warehouse.city} · manager ${dash.warehouse.manager}`}
-      actions={<><Button variant="secondary" icon="qr_code_scanner" to="/warehouse/receiving">Receive stock</Button><Button icon="shopping_basket" to="/warehouse/picking">Pick orders</Button></>}>
-      {!data ? <Skeleton className="h-96" /> : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-md">
-            <StatCard index={0} icon="local_shipping" label="Deliveries due today" value={s.arriving} to="/warehouse/incoming" />
-            <StatCard index={1} icon="account_tree" label="Orders to allocate" value={s.awaiting} to="/warehouse/allocation" />
-            <StatCard index={2} icon="shopping_basket" label="Being picked" value={s.picking} hint={`${s.packing} waiting to pack`} to="/warehouse/picking" />
-            <StatCard index={3} icon="package_2" label="Packed, not dispatched" value={s.packed} to="/warehouse/dispatch" />
-            <StatCard index={4} icon="inventory_2" label="Units on hand" value={s.units.toLocaleString('en-ZA')} to="/warehouse/inventory" />
-            <StatCard index={5} icon="gpp_maybe" label="In quarantine" value={s.quarantine} to="/warehouse/returns" />
-            <StatCard index={6} icon="swap_horiz" label="Transfers moving" value={s.transfers} to="/warehouse/transfers" />
-            <StatCard index={7} icon="qr_code_2" label="Scanner" value="Ready" hint="Look up any bin or barcode" to="/warehouse/scanning" />
-          </div>
-
-          <nav aria-label="Order flow" className="bg-surface border border-border rounded-md p-md overflow-x-auto">
-            <ol className="flex items-center gap-xs min-w-max">
-              {FLOW.map(([to, icon, label], i) => (
-                <li key={to} className="flex items-center gap-xs">
-                  <Link to={to} className="flex items-center gap-xs rounded-md px-md py-sm hover:bg-muted font-body text-body-sm"><Icon name={icon} className="text-primary" />{label}</Link>
-                  {i < FLOW.length - 1 && <Icon name="arrow_forward" className="text-logo-slate" />}
-                </li>
-              ))}
-            </ol>
-          </nav>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-xl items-start">
-            <AlertList alerts={dash.alerts} />
-            <section className="bg-surface border border-border rounded-md">
-              <h2 className="font-title text-title-md px-lg py-md border-b border-border">Recent activity</h2>
-              {events.length === 0 ? <p className="px-lg py-lg font-body text-body-sm text-logo-slate">Scans and stock movements from this session show here.</p> : (
-                <ul className="divide-y divide-border">
-                  {events.map((e) => <li key={e.id} className="px-lg py-sm font-body text-body-sm"><span className="text-on-surface">{e.type}</span> · {e.ref} <span className="text-logo-slate">· {e.detail} · {e.by} · {formatDateTime(e.at)}</span></li>)}
-                </ul>
-              )}
-            </section>
-          </div>
-        </>
-      )}
+    <PortalPage title="Dashboard" description="What needs doing in your warehouse right now.">
+      <AsyncState query={me} rows={2}>
+        {(d) => (
+          <>
+            <p className="font-body text-body-sm text-logo-slate">{d.warehouses.map((w) => `${w.name} (${w.code})`).join(' · ') || 'No warehouse is assigned to you yet. Ask an administrator.'}</p>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-md">
+              {fulfil && <StatCard index={0} icon="shopping_basket" label="Parcels to pick" value={d.queues.toPick} to="/warehouse/picking" />}
+              {fulfil && <StatCard index={1} icon="deployed_code" label="Being picked or packed" value={d.queues.picking} to="/warehouse/packing" />}
+              {fulfil && <StatCard index={2} icon="local_shipping" label="Packed, to dispatch" value={packed.data ? packed.data.total : '…'} to="/warehouse/dispatch" />}
+              {can(user, ['warehouse.inbound', 'warehouse.manage']) && <StatCard index={3} icon="move_to_inbox" label="Inbound shipments waiting" value={d.queues.inboundOpen} to="/warehouse/incoming" />}
+              {can(user, ['warehouse.manage', 'warehouse.inbound']) && <StatCard index={4} icon="swap_horiz" label="Transfers waiting" value={d.queues.transfersOpen} to="/warehouse/transfers" />}
+              {can(user, ['warehouse.inbound']) && <StatCard index={5} icon="assignment_return" label="Returns on the way" value={d.queues.returnsExpected} to="/warehouse/returns" />}
+            </div>
+          </>
+        )}
+      </AsyncState>
+      <Section title={`Low stock (${LOW} or fewer available)`}>
+        <OpsList query={low} empty="Nothing is running low" emptyIcon="check_circle" rowKey={(r) => `${r.warehouseId}-${r.item.productId}-${r.item.variantId}`}
+          columns={[
+            { key: 'name', header: 'Product', render: (r) => <span>{r.item.name}{r.item.option ? ` · ${r.item.option}` : ''}</span> },
+            { key: 'warehouse', header: 'Warehouse' },
+            { key: 'available', header: 'Available', align: 'right' },
+            { key: 'reserved', header: 'Reserved', align: 'right' },
+          ]} />
+      </Section>
     </PortalPage>
   );
 }

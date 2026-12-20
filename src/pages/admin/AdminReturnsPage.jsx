@@ -1,87 +1,80 @@
 import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
+import usePaged from '../../hooks/usePaged';
 import useAsync from '../../hooks/useAsync';
 import useAction from '../../hooks/useAction';
-import useOpenParam from '../../hooks/useOpenParam';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
+import ServerTable from '../../components/portal/ServerTable';
 import DetailList from '../../components/portal/DetailList';
-import StatusBadge from '../../components/portal/StatusBadge';
-import ReasonModal from '../../components/portal/ReasonModal';
-import Badge from '../../components/ui/Badge';
+import AsyncState from '../../components/ui/AsyncState';
 import Button from '../../components/ui/Button';
-import Drawer from '../../components/ui/Drawer';
-import { decideReturn, getAdminReturns } from '../../services/adminApi';
-import { RETURN_STEPS } from '../../data/mockAccount';
-import { cx, formatDateTime, formatRand } from '../../utils/format';
+import Field from '../../components/ui/Field';
+import Modal from '../../components/ui/Modal';
+import Tabs from '../../components/ui/Tabs';
+import Pill from '../../components/ops/Pill';
+import { adminLogistics } from '../../services/logisticsApi';
+import { useAuth } from '../../context/AuthContext';
+import { can } from '../../app/access';
+import { label } from '../../components/ops/status';
+import { formatDateTime } from '../../utils/format';
 
-const DECLINE = ['Outside the return window', 'Item used or damaged by customer', 'Item not eligible for change-of-mind returns', 'Photos do not show a fault'];
+const TABS = [['REQUESTED', 'To decide'], ['APPROVED', 'Approved'], ['IN_TRANSIT', 'On the way'], ['RECEIVED', 'Received'], ['', 'All']];
 
-/**
- * Returns & disputes (Stitch "Returns & Dispute Resolution"): authorise, then after DC
- * inspection refund the customer. The vendor wallet is debited unless the item was
- * damaged in transit (Martify's cost).
- */
+/** Admin › Returns: customer returns, uncollected parcels and failed deliveries. Approve or reject, and follow the logistics steps. Refunds are Module 4. */
 export default function AdminReturnsPage() {
   usePageTitle('Returns');
-  const { data, loading, reload } = useAsync(() => getAdminReturns(), []);
-  const [openId, setOpenId] = useOpenParam();
+  const { user } = useAuth();
+  const decider = can(user, ['returns.manage']);
+  const [tab, setTab] = useState('REQUESTED');
+  const { query, setPage } = usePaged(adminLogistics.returns, tab ? { status: tab } : {});
+  const [openId, setOpenId] = useState(null);
+  const detail = useAsync(() => (openId ? adminLogistics.returnOne(openId) : Promise.resolve(null)), [openId]);
+  const [note, setNote] = useState('');
   const [run, busy] = useAction();
-  const [declining, setDeclining] = useState(false);
-  const r = data?.find((x) => x.id === openId);
-  const step = r ? RETURN_STEPS.indexOf(r.status) : -1;
-
-  const decide = async (d, note) => {
-    const msg = { authorise: 'Return authorised. The customer gets drop-off instructions.', decline: 'Return declined. The customer is emailed the reason.', refund: 'Refund issued to the original payment method.' }[d];
-    if (await run(d, () => decideReturn(r.id, d, note), msg)) { setDeclining(false); reload(); }
+  const decide = async (action) => {
+    const ok = await run(action, () => adminLogistics.returnDecision(openId, action, note ? { note } : {}), action === 'approve' ? 'Return approved. The customer was told what to do next.' : 'Return rejected. The customer was told.');
+    if (ok) { setNote(''); detail.reload(); query.reload(); }
   };
-
-  const columns = [
-    { key: 'id', header: 'Return', render: (x) => <span className="tabular-nums">{x.id}</span> },
-    { key: 'orderId', header: 'Order', render: (x) => <span className="tabular-nums">#{x.orderId}</span> },
-    { key: 'name', header: 'Item', render: (x) => <span className="max-w-[220px] truncate inline-block align-bottom">{x.name}</span> },
-    { key: 'vendor', header: 'Vendor' },
-    { key: 'reason', header: 'Reason', render: (x) => <span>{x.faulty && <Badge tone="danger" size="sm" className="mr-xs">Faulty</Badge>}<span className="text-logo-slate">{x.reason.split(' / ')[0]}</span></span> },
-    { key: 'status', header: 'Status', render: (x) => <StatusBadge status={x.status} size="sm" /> },
-    { key: 'amount', header: 'Amount', align: 'right', render: (x) => formatRand(x.amount) },
-  ];
-
   return (
-    <PortalPage title="Returns" description="Change of mind within 7 days, faulty goods within 6 months. Every refund links to the original order and payment.">
-      <DataTable columns={columns} rows={data ?? []} loading={loading} onRowClick={(x) => setOpenId(x.id)} minWidth={900} searchText={(x) => `${x.id} ${x.orderId} ${x.customer} ${x.name} ${x.vendor}`} searchPlaceholder="Return, order, customer or vendor"
-        filters={[
-          { value: 'action', label: 'Needs action', test: (x) => ['Requested', 'Inspected'].includes(x.status) },
-          { value: 'transit', label: 'In progress', test: (x) => ['Authorised', 'Dropped off', 'Received at DC'].includes(x.status) },
-          { value: 'closed', label: 'Closed', test: (x) => ['Refunded', 'Declined'].includes(x.status) },
-          { value: 'all', label: 'All' },
+    <PortalPage title="Returns" description="Approve or reject returns and follow them back to the warehouse. Refunds are paid in a later module.">
+      <Tabs value={tab} onChange={setTab} tabs={TABS.map(([value, l]) => ({ value, label: l }))} />
+      <ServerTable query={query} onPage={setPage} onRowClick={(r) => setOpenId(r.id)} empty="No returns here" emptyText="Returns appear when a customer asks for one, a parcel is not collected, or a delivery fails." emptyIcon="assignment_return"
+        columns={[
+          { key: 'reference', header: 'Return', render: (r) => <span><span className="font-medium text-primary">{r.reference}</span><span className="block font-label text-label text-logo-slate">{r.orderNumber}</span></span> },
+          { key: 'kind', header: 'Kind', render: (r) => label(r.kind) },
+          { key: 'reason', header: 'Reason', render: (r) => label(r.reason) },
+          { key: 'method', header: 'How', render: (r) => label(r.method) },
+          { key: 'at', header: 'Asked', render: (r) => formatDateTime(r.requestedAt) },
+          { key: 'status', header: 'Status', render: (r) => <Pill code={r.status} /> },
         ]} />
-      <Drawer padded open={Boolean(r)} onClose={() => setOpenId(null)} title={r ? `${r.id} · ${r.vendor}` : ''} width="max-w-lg"
-        footer={r && (
-          <div className="flex flex-wrap justify-end gap-sm">
-            {r.status === 'Requested' && <><Button variant="secondary" onClick={() => setDeclining(true)}>Decline</Button><Button loading={busy === 'authorise'} onClick={() => decide('authorise')}>Authorise return</Button></>}
-            {r.status === 'Inspected' && <Button icon="currency_exchange" loading={busy === 'refund'} onClick={() => decide('refund')}>Approve full refund</Button>}
-          </div>
-        )}
-      >
-        {r && (
-          <div className="space-y-lg">
-            {r.status !== 'Declined' && (
-              <ol className="grid grid-cols-6 gap-xs" aria-label="Return progress">
-                {RETURN_STEPS.map((s, i) => <li key={s} title={s} aria-current={i === step ? 'step' : undefined} className={cx('h-1.5 rounded-full', i <= step ? 'bg-primary' : 'bg-border')}><span className="sr-only">{s}</span></li>)}
-              </ol>
+      <Modal open={Boolean(openId)} onClose={() => setOpenId(null)} title="Return" size="lg">
+        {openId && (
+          <AsyncState query={detail}>
+            {(r) => r && (
+              <div className="space-y-lg">
+                <div className="flex flex-wrap items-center justify-between gap-md"><p className="font-title text-title-md">{r.reference}</p><Pill code={r.status} /></div>
+                <DetailList items={[['Order', r.orderNumber], ['Parcel', r.trackingNumber], ['Kind', label(r.kind)], ['Reason', label(r.reason)], ['Return window', label(r.window)], ['How it comes back', label(r.method)], ['Asked', formatDateTime(r.requestedAt)], r.decidedAt && ['Decided', formatDateTime(r.decidedAt)], r.receivedAt && ['Received at warehouse', formatDateTime(r.receivedAt)], ['Refund', r.refundStatus === 'PENDING_MODULE_4' ? 'Waiting for the refunds module. Nothing has been paid.' : 'Not started']]} />
+                {r.details && <p className="font-body text-body-sm">Customer says: “{r.details}”</p>}
+                {r.decisionNote && <p className="font-body text-body-sm text-logo-slate">Note: {r.decisionNote}</p>}
+                <ul className="divide-y divide-border">
+                  {r.items.map((i) => (
+                    <li key={i.id} className="py-sm flex flex-wrap justify-between gap-md font-body text-body-sm">
+                      <span>{i.name}<span className="block font-label text-label text-logo-slate">{i.sku}</span></span>
+                      <span className="tabular-nums">{i.quantity} unit(s){r.status === 'RECEIVED' ? ` · received ${i.received} · ${i.outcome === 'RESTOCK' ? 'back on the shelf' : i.outcome === 'DAMAGED' ? 'damaged' : ''}` : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+                {r.status === 'REQUESTED' && decider && (
+                  <div className="space-y-md">
+                    <Field as="textarea" label="Note for the customer (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} inputClassName="min-h-[80px]" />
+                    <div className="flex gap-sm"><Button loading={busy === 'approve'} onClick={() => decide('approve')}>Approve</Button><Button variant="danger" loading={busy === 'reject'} onClick={() => decide('reject')}>Reject</Button></div>
+                  </div>
+                )}
+              </div>
             )}
-            <StatusBadge status={r.status} />
-            <DetailList items={[['Customer', r.customer], ['Order', `#${r.orderId}`], ['Item', r.name], ['Amount', formatRand(r.amount)], ['Reason', r.reason], ['Photos', r.photos || 'None'], ['Return method', r.method], ['Requested', formatDateTime(r.requestedAt)], ['DC inspection', r.inspection ?? 'Not yet']]} />
-            {r.status === 'Inspected' && (
-              <p className="rounded-md bg-muted p-md font-body text-body-sm">
-                {/damaged in transit/i.test(r.inspection ?? '') ? 'Damaged in transit: Martify carries the cost; the vendor is not debited.' : `The refund is debited from ${r.vendor}'s wallet.`} The vendor then chooses to restock or record it as damaged.
-              </p>
-            )}
-            {r.status === 'Refunded' && r.debitVendor !== undefined && <p className="font-body text-body-sm text-logo-slate">{r.debitVendor ? 'Vendor wallet debited.' : 'Martify carried the cost.'}</p>}
-          </div>
+          </AsyncState>
         )}
-      </Drawer>
-      <ReasonModal open={declining} onClose={() => setDeclining(false)} title="Decline this return?" description="The customer is emailed the reason and can reply through support." options={DECLINE} confirmLabel="Decline return" busy={busy === 'decline'} onConfirm={(n) => decide('decline', n)} />
+      </Modal>
     </PortalPage>
   );
 }

@@ -14,9 +14,9 @@ import { bootstrap } from '../../services/bootstrap';
 
 const GROUPS = [
   ['commission', 'Commissions', 'Percentage of the selling price that Martify keeps, by top-level category.'],
-  ['retail_point', 'Retail Points', 'What Retail Points earn and how long parcels wait for collection.'],
+  ['retail_point', 'Retail Points', 'Parcel weight limit, holding time, reminders, collection code rules and what Retail Points earn per collection and per return.'],
   ['delivery', 'Delivery', 'Free-delivery threshold and the placeholder weight-band table (until the Shipday price list arrives).'],
-  ['warehouse', 'Warehouse fees', 'Handling per item by size, and storage after the free period.'],
+  ['warehouse', 'Warehouses and fees', 'How the fulfilling warehouse is chosen, stock adjustment reasons, handling per item by size, and storage after the free period.'],
   ['payout', 'Vendor payouts', 'Used by weekly payouts (Module 4).'],
   ['returns', 'Return windows', 'Change-of-mind and faulty-goods return periods.'],
   ['wallet', 'Customer wallet', 'Top-ups stay off until the Reserve Bank confirms they are allowed.'],
@@ -24,6 +24,12 @@ const GROUPS = [
   ['retention', 'Data retention', 'POPIA retention periods used by the scheduled clean-up job.'],
   ['catalogue', 'Catalogue', 'Product review and new-arrival rules.'],
 ];
+
+/** Edits a list of values as text, keeping what is being typed (commas, new lines) until the field is left. */
+function ListInput({ label, value, sep, parse = String, onChange, ...rest }) {
+  const [text, setText] = useState(Array.isArray(value) ? value.join(sep === ',' ? ', ' : sep) : '');
+  return <Field label={label} value={text} rows={4} onChange={(e) => { setText(e.target.value); onChange(e.target.value.split(sep).map((x) => x.trim()).filter(Boolean).map(parse)); }} {...rest} />;
+}
 
 /** Weight-band table editor (delivery.weight_bands). */
 function BandsEditor({ value, onChange, disabled }) {
@@ -96,6 +102,12 @@ export default function AdminSettingsPage() {
         </div>
       );
     }
+    if (r.key === 'warehouse.choice_mode' || r.key === 'delivery.fee_mode') {
+      const opts = r.key === 'warehouse.choice_mode' ? [['nearest', 'Nearest warehouse (customer province first)'], ['most_stock', 'Warehouse with the most stock']] : [['per_order', 'One fee for the whole order'], ['per_vendor', 'One fee for each vendor parcel']];
+      return <Field as="select" label={r.label} value={v ?? ''} disabled={!canEdit} onChange={(e) => set(r.key, e.target.value)} hint={r.description}>{opts.map(([x, l]) => <option key={x} value={x}>{l}</option>)}</Field>;
+    }
+    if (r.key === 'retail_point.reminder_days') return <ListInput label={r.label} disabled={!canEdit} value={v} sep="," parse={Number} hint="Days after the parcel is ready, separated by commas. Example: 1, 4, 6" onChange={(x) => set(r.key, x)} />;
+    if (r.key === 'warehouse.adjustment_reasons') return <ListInput as="textarea" label={r.label} disabled={!canEdit} value={v} sep={'\n'} hint="One reason per line. Keep “Other”." onChange={(x) => set(r.key, x)} />;
     if (r.key === 'delivery.weight_bands') return <BandsEditor value={v} onChange={(x) => set(r.key, x)} disabled={!canEdit} />;
     if (r.type === 'boolean') return <Switch checked={Boolean(v)} onChange={(x) => set(r.key, x)} label={r.label} description={r.description} disabled={!canEdit} />;
     if (r.type === 'json') return <Field as="textarea" rows={3} label={r.label} value={JSON.stringify(v)} disabled hint="Edited by developers for now." />;
@@ -117,7 +129,7 @@ export default function AdminSettingsPage() {
             <div><h2 className="font-title text-title-md text-on-surface">{title}</h2><p className="font-body text-body-sm text-logo-slate">{desc}</p></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
               {list.map((r) => (
-                <div key={r.key} className={['commission.category_rates', 'delivery.weight_bands'].includes(r.key) ? 'md:col-span-2 space-y-xs' : ''}>
+                <div key={r.key} className={['commission.category_rates', 'delivery.weight_bands', 'warehouse.province_proximity'].includes(r.key) ? 'md:col-span-2 space-y-xs' : ''}>
                   {['commission.category_rates', 'delivery.weight_bands'].includes(r.key) && <p className="font-label text-label text-logo-slate">{r.label}</p>}
                   {input(r)}
                 </div>

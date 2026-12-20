@@ -1,40 +1,33 @@
+import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
-import useAsync from '../../hooks/useAsync';
+import usePaged from '../../hooks/usePaged';
 import useAction from '../../hooks/useAction';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
+import ServerTable from '../../components/portal/ServerTable';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import { getRpParcels, resendCollectionNotice, returnExpiredToDc } from '../../services/opsApi';
-import { HOLD_DAYS, REMINDER_DAYS } from '../../data/mockOps';
-import { formatDate } from '../../utils/format';
+import Field from '../../components/ui/Field';
+import { rp } from '../../services/logisticsApi';
+import { daysText } from '../../components/ops/status';
+import { formatDateTime } from '../../utils/format';
 
-/**
- * Parcels ready for collection (Stitch "Parcels Ready for Collection"). Held 7 days with
- * reminders on days 1, 4 and 6; after that the parcel goes back to the DC.
- */
+/** Parcels on the shelf waiting for the customer, with the days left. The code is never shown here. */
 export default function RetailReadyPage() {
   usePageTitle('Ready for Collection');
-  const { data, reload } = useAsync(() => getRpParcels(), []);
+  const [q, setQ] = useState('');
+  const { query, setPage } = usePaged(rp.parcels, { view: 'ready', ...(q && { q }) });
   const [run, busy] = useAction();
-  const rows = (data ?? []).filter((p) => p.status === 'Ready for collection');
-  const columns = [
-    { key: 'shelf', header: 'Shelf', render: (p) => <span className="font-title text-title-md tabular-nums">{p.shelf}</span> },
-    { key: 'customer', header: 'Customer', render: (p) => <div><p className="text-on-surface">{p.customer}</p><p className="font-label text-label text-logo-slate tabular-nums">{p.phone}</p></div> },
-    { key: 'orderId', header: 'Order', render: (p) => <div><p className="tabular-nums">{p.orderId}</p><p className="font-label text-label text-logo-slate tabular-nums">{p.id} · {p.items} item{p.items > 1 ? 's' : ''}</p></div> },
-    { key: 'holdDay', header: 'Hold', render: (p) => {
-      const over = p.holdDay > HOLD_DAYS;
-      return <div><Badge size="sm" tone={over ? 'danger' : p.holdDay >= 6 ? 'outline' : 'muted'}>{over ? 'Hold ended' : `Day ${p.holdDay} of ${HOLD_DAYS}`}</Badge><p className="font-label text-label text-logo-slate mt-xs">{over ? 'Ended' : 'Ends'} {formatDate(p.expiresAt)}</p></div>;
-    } },
-    { key: 'reminders', header: 'Reminders', sort: false, render: (p) => <span className="font-label text-label text-logo-slate">{REMINDER_DAYS.map((d) => `${p.remindersSent?.includes(d) ? '✓' : '·'} day ${d}`).join('  ')}</span> },
-    { key: 'act', header: '', sort: false, render: (p) => (p.holdDay > HOLD_DAYS
-      ? <Button size="sm" variant="danger" loading={busy === p.id} onClick={async () => { if (await run(p.id, () => returnExpiredToDc(p.id), 'Moved to outgoing. Hand it to the next DC driver.')) reload(); }}>Send back to DC</Button>
-      : <Button size="sm" variant="ghost" loading={busy === p.id} onClick={() => run(p.id, () => resendCollectionNotice(p.id), (r) => `Collection notice re-sent to ${r.to}.`)}>Resend notice</Button>) },
-  ];
   return (
-    <PortalPage title="Ready for collection" description="Customers collect with their PIN or QR code. Reminders go out automatically on days 1, 4 and 6.">
-      <DataTable columns={columns} rows={rows} loading={!data} minWidth={860} searchText={(p) => `${p.customer} ${p.orderId} ${p.id} ${p.shelf}`} searchPlaceholder="Customer, order, parcel or shelf"
-        filters={[{ value: 'all', label: 'All' }, { value: 'soon', label: 'Ending soon', test: (p) => p.holdDay >= 6 && p.holdDay <= HOLD_DAYS }, { value: 'over', label: 'Hold ended', test: (p) => p.holdDay > HOLD_DAYS }]} />
+    <PortalPage title="Ready for collection" description="Parcels on the shelf. Codes are only sent to customers, never shown here." actions={<Button icon="how_to_reg" to="/retail-point/collection">Customer collection</Button>}>
+      <Field label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tracking or order number" className="max-w-sm" />
+      <ServerTable query={query} onPage={setPage} empty="Nothing waiting" emptyText="Parcels appear here once you put them on the shelf." emptyIcon="inventory"
+        columns={[
+          { key: 'trackingNumber', header: 'Parcel', render: (p) => <span><span className="font-medium text-primary">{p.trackingNumber}</span><span className="block font-label text-label text-logo-slate">{p.orderNumber}</span></span> },
+          { key: 'customerName', header: 'Customer' },
+          { key: 'readyAt', header: 'Ready since', render: (p) => formatDateTime(p.readyAt) },
+          { key: 'left', header: 'Time left', render: (p) => (p.holdExpired ? <Badge tone="danger" size="sm">Holding time over</Badge> : <span>{daysText(p.holdUntil)}{p.locked && <Badge tone="danger" size="sm" className="ml-sm">Locked</Badge>}</span>) },
+          { key: 'act', header: '', render: (p) => !p.holdExpired && <span className="flex justify-end"><Button size="sm" variant="secondary" icon="send" loading={busy === p.id} onClick={() => run(p.id, () => rp.resend(p.id), 'A new code was sent to the customer. The old code no longer works.')}>Send new code</Button></span> },
+        ]} />
     </PortalPage>
   );
 }

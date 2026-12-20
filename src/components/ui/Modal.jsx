@@ -9,7 +9,7 @@ const WIDTHS = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-4xl' };
  * Centred dialog on tablet/desktop; a bottom sheet on phones.
  * @example <Modal open={open} onClose={close} title="Quick view">...</Modal>
  */
-export default function Modal({ open, onClose, title, size = 'md', hideTitle = false, children, footer }) {
+export default function Modal({ open, onClose, title, size = 'md', hideTitle = false, padded = true, children, footer }) {
   return (
     <Overlay
       open={open}
@@ -24,7 +24,7 @@ export default function Modal({ open, onClose, title, size = 'md', hideTitle = f
         {!hideTitle && <h2 className="font-title text-title-md text-on-surface">{title}</h2>}
         <IconButton icon="close" label="Close" onClick={onClose} />
       </div>
-      <div className="overflow-y-auto overscroll-contain flex-1">{children}</div>
+      <div className={cx('overflow-y-auto overscroll-contain flex-1', padded && 'p-xl')}>{children}</div>
       {footer && <div className="border-t border-border px-xl py-lg">{footer}</div>}
     </Overlay>
   );
@@ -36,6 +36,8 @@ Modal.propTypes = {
   title: PropTypes.string.isRequired,
   size: PropTypes.oneOf(['sm', 'md', 'lg']),
   hideTitle: PropTypes.bool,
+  /** Inner padding of the dialog body. Pass false only when the content brings its own padding. */
+  padded: PropTypes.bool,
   children: PropTypes.node,
   footer: PropTypes.node,
 };

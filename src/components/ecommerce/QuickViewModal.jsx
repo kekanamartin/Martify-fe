@@ -12,6 +12,7 @@ import VariantPicker from './VariantPicker';
 import useAsync from '../../hooks/useAsync';
 import { getProduct } from '../../services/apiStubs';
 import { useCart } from '../../context/CartContext';
+import { variantIdFor } from '../../utils/variants';
 import { discountPercent } from '../../utils/format';
 
 /** Product quick view, opened from product cards. Loaded lazily on first use. */
@@ -24,7 +25,7 @@ export default function QuickViewModal({ productId, onClose }) {
   const off = product ? discountPercent(product.price, product.compareAt) : 0;
 
   return (
-    <Modal open onClose={onClose} title={product?.name ?? 'Quick view'} size="lg" hideTitle>
+    <Modal open onClose={onClose} title={product?.name ?? 'Quick view'} size="lg" padded={false} hideTitle>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-xl p-xl pt-3xl md:pt-xl">
         {loading || !product ? (
           <>
@@ -52,13 +53,13 @@ export default function QuickViewModal({ productId, onClose }) {
               <p className="font-body text-body-sm text-logo-slate line-clamp-4">{product.description}</p>
               {product.variants[0] && <VariantPicker variant={product.variants[0]} value={chosen} onChange={setVariant} />}
               <div className="flex flex-wrap items-center gap-md">
-                <QuantityStepper value={qty} max={product.stock} onChange={setQty} />
+                <QuantityStepper value={qty} max={Math.max(1, product.stock)} onChange={setQty} />
                 <Button
                   icon="shopping_bag"
                   className="flex-1"
                   disabled={!product.stock}
                   onClick={() => {
-                    addItem(product.id, { variant: chosen, qty });
+                    addItem(product.id, { variantId: variantIdFor(product, chosen), qty, name: product.name });
                     onClose();
                   }}
                 >

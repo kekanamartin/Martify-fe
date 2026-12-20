@@ -53,6 +53,14 @@ async function request(method, path, body, { form } = {}) {
   } catch {
     throw Object.assign(new Error('We could not reach Martify. Check your connection and try again.'), { status: 0 });
   }
+  // 304 means "use your cached copy", but the browser handed us no body. Ask again, skipping the cache, so the page gets real data.
+  if (res.status === 304) {
+    try {
+      res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, cache: 'reload' });
+    } catch {
+      throw Object.assign(new Error('We could not reach Martify. Check your connection and try again.'), { status: 0 });
+    }
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {

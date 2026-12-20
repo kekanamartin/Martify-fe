@@ -36,20 +36,40 @@ export default function VendorPendingApprovalPage() {
     getVendorProfile()
       .then((p) => {
         setProfile(p);
+        setError('');
         if (p.statusCode !== user.vendor.status) refresh();
       })
       .catch((err) => setError(err.message));
   }, [ready, user, refresh]);
 
-  if (profile === null && !error) {
+  // Wait for the live profile of a signed-in vendor (a stale "false" from before sign-in must not show).
+  if (!ready || (user?.vendor && !profile && !error)) {
     return <div className="max-w-xl w-full mx-auto px-lg py-2xl"><Skeleton className="h-96" /></div>;
   }
 
-  const app = profile || saved || { applicationId: '—', submittedAt: new Date().toISOString(), storeName: 'Your store' };
-  const status = profile?.statusCode ?? 'PENDING';
+  // Store name and reference always come from real data: the live profile, else the signed-in
+  // user's vendor record, else the application just submitted in this tab.
+  const fromUser = user?.vendor ? { applicationId: user.vendor.applicationRef, storeName: user.vendor.name, submittedAt: null } : null;
+  const app = profile || fromUser || saved;
+  if (!app) {
+    return (
+      <div className="max-w-xl w-full mx-auto px-lg sm:px-xl py-2xl space-y-xl text-center">
+        <span className="mx-auto w-16 h-16 rounded-full bg-muted inline-flex items-center justify-center"><Icon name="storefront" className="text-hero-display-mobile text-primary" /></span>
+        <div>
+          <h1 className="font-display text-hero-display-mobile md:text-section-display text-on-surface mb-xs">Check your application</h1>
+          <p className="font-body text-body text-logo-slate">Sign in with your seller account to see your store name, reference and application status.</p>
+        </div>
+        <div className="flex flex-col sm:flex-row justify-center gap-sm">
+          <Button to="/login" state={{ from: '/vendor/pending' }}>Sign in</Button>
+          <Button variant="secondary" to="/vendor/register">Apply to sell</Button>
+        </div>
+      </div>
+    );
+  }
+  const status = profile?.statusCode ?? user?.vendor?.status ?? 'PENDING';
   const docsDone = profile ? profile.documents.length > 0 && profile.documents.every((d) => d.statusCode === 'APPROVED') : false;
   const steps = [
-    { title: 'Application submitted', text: formatDateTime(app.submittedAt), done: true },
+    { title: 'Application submitted', text: app.submittedAt ? formatDateTime(app.submittedAt) : 'Received', done: true },
     { title: 'Documents checked', text: 'Martify checks your CIPC, ID, address and bank documents.', done: docsDone || status === 'APPROVED', current: status === 'PENDING' && !docsDone },
     { title: 'Bank account verified', text: 'Needed before your first payout.', done: Boolean(profile?.bank?.verified) },
     { title: 'Store approved', text: status === 'APPROVED' ? 'You can now list products.' : "We'll email you to start listing products.", done: status === 'APPROVED' },

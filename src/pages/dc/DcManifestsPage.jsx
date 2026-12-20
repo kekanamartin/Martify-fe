@@ -3,42 +3,52 @@ import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import useAction from '../../hooks/useAction';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
-import StatusBadge from '../../components/portal/StatusBadge';
 import Button from '../../components/ui/Button';
-import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
-import { dispatchDcManifest, getDcManifests } from '../../services/opsApi';
+import Tabs from '../../components/ui/Tabs';
+import OpsList from '../../components/ops/OpsList';
+import Pill from '../../components/ops/Pill';
+import { dc } from '../../services/logisticsApi';
 import { formatDateTime } from '../../utils/format';
 
-/** Dispatch manifests (Stitch "DC Dispatch Manifests"): the assigned driver signs for the sealed van before it leaves. */
+/** Manifests coming in from warehouses and going out to Retail Points. */
 export default function DcManifestsPage() {
-  usePageTitle('Dispatch Manifests');
-  const { data, reload } = useAsync(() => getDcManifests(), []);
+  usePageTitle('Manifests');
+  const [kind, setKind] = useState('WAREHOUSE_TO_DC');
+  const query = useAsync(() => dc.manifests({ kind }), [kind]);
+  const [open, setOpen] = useState(null);
   const [run, busy] = useAction();
-  const [sign, setSign] = useState(null);
-  const driver = (id) => data?.drivers.find((d) => d.id === id)?.name ?? '—';
-  const columns = [
-    { key: 'id', header: 'Manifest', render: (m) => <div><p className="tabular-nums text-on-surface">{m.id}</p><p className="font-label text-label text-logo-slate">{m.routeId} · {m.sealNo}</p></div> },
-    { key: 'driverId', header: 'Driver', sort: (m) => driver(m.driverId), render: (m) => driver(m.driverId) },
-    { key: 'parcels', header: 'Parcels', align: 'right', render: (m) => <span className="tabular-nums">{m.parcels}</span> },
-    { key: 'dispatchedAt', header: 'Left', render: (m) => <span className="tabular-nums">{m.dispatchedAt ? formatDateTime(m.dispatchedAt) : '—'}</span> },
-    { key: 'status', header: 'Status', render: (m) => <StatusBadge status={m.status} size="sm" /> },
-    { key: 'act', header: '', sort: false, render: (m) => <div className="flex gap-xs">
-      {m.status === 'Sealed' && <Button size="sm" onClick={() => setSign({ ...m, name: '' })}>Driver sign-off</Button>}
-      <Button size="sm" variant="ghost" icon="print" onClick={() => window.print()}>Print</Button>
-    </div> },
-  ];
+  const incoming = kind === 'WAREHOUSE_TO_DC';
+  const act = async (key, fn, msg) => {
+    const ok = await run(key, () => fn(open.id), msg);
+    if (ok) { setOpen(null); query.reload(); }
+  };
   return (
-    <PortalPage title="Dispatch manifests" description="A manifest lists every parcel on one van. Parcels on it get an “Out for delivery” or “Dispatched to Retail Point” update when it leaves.">
-      <DataTable columns={columns} rows={data?.manifests ?? []} loading={!data} minWidth={820} searchText={(m) => `${m.id} ${driver(m.driverId)} ${m.sealNo}`} searchPlaceholder="Manifest, driver or seal" />
-      <Modal open={Boolean(sign)} onClose={() => setSign(null)} title="Driver sign-off" size="sm">
-        {sign && (
-          <form noValidate className="space-y-lg" onSubmit={async (e) => { e.preventDefault(); if (await run('sign', () => dispatchDcManifest(sign.id, sign.name), 'Signed off. The van has left.')) { setSign(null); reload(); } }}>
-            <p className="font-body text-body-sm">{sign.parcels} parcels under seal {sign.sealNo}. Hand the device to {driver(sign.driverId)} to confirm.</p>
-            <Field label="Driver's full name" value={sign.name} onChange={(e) => setSign({ ...sign, name: e.target.value })} autoFocus />
-            <div className="flex justify-end gap-sm"><Button variant="ghost" onClick={() => setSign(null)}>Cancel</Button><Button type="submit" loading={busy === 'sign'}>Sign & dispatch</Button></div>
-          </form>
+    <PortalPage title="Manifests" description="Loads arriving from warehouses and loads leaving for Retail Points.">
+      <Tabs value={kind} onChange={setKind} tabs={[{ value: 'WAREHOUSE_TO_DC', label: 'Arriving' }, { value: 'DC_TO_RETAIL_POINT', label: 'Leaving' }]} />
+      <OpsList query={query} onRowClick={setOpen} empty="No manifests" emptyText={incoming ? 'Manifests appear when a warehouse sends parcels to this centre.' : 'Manifests are created when you allocate parcels.'} emptyIcon="list_alt"
+        columns={[
+          { key: 'reference', header: 'Manifest', render: (m) => <span className="font-medium text-primary">{m.reference}</span> },
+          { key: 'to', header: incoming ? 'From' : 'To', render: (m) => (incoming ? 'Warehouse' : m.toRetailPoint?.name ?? '–') },
+          { key: 'route', header: 'Route', render: (m) => m.routeName ?? '–' },
+          { key: 'n', header: 'Parcels', align: 'right', render: (m) => `${m.parcels.filter((p) => p.received).length}/${m.parcels.length}` },
+          { key: 'status', header: 'Status', render: (m) => <Pill code={m.status} /> },
+          { key: 'at', header: 'Created', render: (m) => formatDateTime(m.createdAt) },
+        ]} />
+      <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open?.reference ?? 'Manifest'} size="md">
+        {open && (
+          <div className="space-y-md">
+            <ul className="divide-y divide-border">
+              {open.parcels.map((p) => <li key={p.trackingNumber} className="py-sm flex justify-between gap-md font-body text-body-sm"><span className="font-medium">{p.trackingNumber}</span><span className="text-logo-slate">{incoming ? (p.received ? 'Scanned in' : 'Not scanned in') : (p.received ? 'Received at Retail Point' : 'Not received yet')}</span></li>)}
+            </ul>
+            {!incoming && open.status === 'OPEN' && <Button size="lg" icon="local_shipping" loading={busy === 'd'} disabled={!open.parcels.length} onClick={() => act('d', dc.dispatchManifest, 'Manifest dispatched. A courier task was created for the Retail Point.')}>Dispatch this manifest</Button>}
+            {incoming && open.status === 'DISPATCHED' && (
+              <div className="space-y-sm">
+                <p className="font-body text-body-sm text-logo-slate">When every parcel is scanned in, close the manifest. Any parcel not scanned in becomes a missing-parcel difference.</p>
+                <Button size="lg" icon="task_alt" loading={busy === 'c'} onClick={() => act('c', dc.completeManifest, 'Manifest closed.')}>Close this manifest</Button>
+              </div>
+            )}
+          </div>
         )}
       </Modal>
     </PortalPage>

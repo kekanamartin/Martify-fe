@@ -8,7 +8,7 @@
 export const PORTAL_ACCESS = {
   account: ['account.self'],
   vendor: ['vendor.portal'],
-  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage'],
+  admin: ['admin.dashboard', 'vendors.read', 'products.read', 'staff.read', 'audit.read', 'settings.read', 'website.manage', 'orders.read', 'payments.read', 'reports.read', 'support.manage', 'reviews.moderate', 'promotions.manage', 'retailpoints.manage', 'notifications.manage', 'logistics.manage', 'returns.manage'],
   warehouse: ['warehouse.portal'],
   dc: ['dc.portal'],
   retail: ['retailpoint.portal'],
@@ -30,7 +30,45 @@ export const ADMIN_ITEM_ACCESS = {
   '/admin/staff': ['staff.read', 'staff.manage'],
   '/admin/website-settings': ['website.manage'],
   '/admin/audit-logs': ['audit.read'],
+  '/admin/orders': ['orders.read'],
+  '/admin/payments': ['payments.read'],
+  '/admin/promotions': ['promotions.manage'],
+  '/admin/reviews': ['reviews.moderate'],
+  '/admin/support': ['support.manage'],
+  '/admin/notification-templates': ['notifications.manage'],
+  '/admin/retail-points': ['retailpoints.manage'],
+  '/admin/logistics': ['logistics.manage'],
+  '/admin/transfers': ['logistics.manage'],
+  '/admin/shipments': ['logistics.manage'],
+  '/admin/shipday': ['logistics.manage'],
+  '/admin/delivery-partners': ['logistics.manage'],
+  '/admin/distribution-centres': ['logistics.manage'],
+  '/admin/inventory': ['reports.inventory', 'logistics.manage'],
+  '/admin/returns': ['returns.manage', 'logistics.manage'],
+  '/admin/reports': ['reports.read'],
 };
+
+/** Pages inside the staff portals that need more than the portal permission. */
+export const STAFF_PAGE_ACCESS = {
+  '/warehouse/adjustments': ['warehouse.manage'],
+  '/warehouse/receiving': ['warehouse.inbound'],
+  '/warehouse/incoming': ['warehouse.inbound', 'warehouse.manage'],
+  '/warehouse/picking': ['warehouse.fulfil'],
+  '/warehouse/packing': ['warehouse.fulfil'],
+  '/warehouse/dispatch': ['warehouse.fulfil'],
+  '/warehouse/returns': ['warehouse.inbound'],
+  '/warehouse/transfers': ['warehouse.manage', 'warehouse.inbound'],
+  '/warehouse/reports': ['reports.inventory'],
+  '/dc/reports': ['reports.inventory', 'dc.portal'],
+};
+
+/** Permissions for a page: the exact entry, or the closest parent entry (so /admin/orders/123 follows /admin/orders). Unlisted pages need nothing extra. */
+export function pageAccessFor(map, pathname) {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (map[clean]) return map[clean];
+  const parent = Object.keys(map).filter((k) => k !== '/admin' && clean.startsWith(`${k}/`)).sort((a, b) => b.length - a.length)[0];
+  return parent ? map[parent] : null;
+}
 
 export const can = (user, perms) => !perms || perms.length === 0 || Boolean(user?.permissions?.some((p) => perms.includes(p)));
 
@@ -39,7 +77,7 @@ export function homeFor(user) {
   if (!user) return '/login';
   const r = user.roles ?? [];
   if (r.some((x) => ['SUPER_ADMIN', 'MARKETPLACE_ADMIN', 'FINANCE_ADMIN'].includes(x))) return '/admin';
-  if (r.includes('WAREHOUSE_MANAGER')) return '/warehouse';
+  if (r.some((x) => ['WAREHOUSE_MANAGER', 'WAREHOUSE_PICKER', 'WAREHOUSE_RECEIVER'].includes(x))) return '/warehouse';
   if (r.includes('DC_MANAGER')) return '/dc';
   if (r.includes('RETAIL_POINT_OPERATOR')) return '/retail-point';
   if (r.includes('DELIVERY_PARTNER')) return '/delivery';

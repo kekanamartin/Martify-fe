@@ -1,125 +1,163 @@
 import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
-import useAction from '../../hooks/useAction';
-import useOpenParam from '../../hooks/useOpenParam';
+import useDebounce from '../../hooks/useDebounce';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
-import DetailList from '../../components/portal/DetailList';
-import StatusBadge from '../../components/portal/StatusBadge';
+import ServerTable from '../../components/portal/ServerTable';
 import ReasonModal from '../../components/portal/ReasonModal';
+import AsyncState from '../../components/ui/AsyncState';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Drawer from '../../components/ui/Drawer';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
-import { cancelAdminOrder, extendHold, getAdminOrders, refundOrder, runReport, vendorName } from '../../services/adminApi';
-import { downloadCsv } from '../../utils/csv';
-import { formatDateTime, formatRand } from '../../utils/format';
+import { StatusHistory } from '../../components/ecommerce/OrderParcels';
+import { shopApi } from '../../services/shopApi';
+import { getVendors } from '../../services/adminLive';
+import { PAYMENT_LABELS, paymentTone, statusTone } from '../../utils/status';
+import { paymentRepeatsStatus } from '../../components/ecommerce/OrderBadges';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { formatDateTime, formatRand, formatDeduction } from '../../utils/format';
 
-const ATTENTION = ['Pending payment', 'Payment failed', 'Delivery failed', 'Return requested'];
-const DONE = ['Delivered', 'Collected by customer'];
-const CLOSED = ['Cancelled', 'Refunded', 'Partially refunded'];
-const CANCELLABLE = ['Pending payment', 'Payment confirmed', 'Awaiting vendor processing', 'Processing'];
-const CANCEL_REASONS = ['Customer asked to cancel', 'Payment problem', 'Suspected fraud', 'Out of stock at vendor'];
+const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAYMENT_FAILED', 'PAYMENT_CONFIRMED', 'AWAITING_VENDOR_PROCESSING', 'PROCESSING', 'READY_FOR_COURIER_COLLECTION', 'DISPATCHED_TO_RETAIL_POINT', 'READY_FOR_COLLECTION', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'];
+const label = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll('_', ' ');
 
-/** Admin orders list and detail (Stitch "Orders (List & Detail)"). */
+/** One parcel in the admin order detail, with the next valid status moves. */
+function AdminParcel({ order, sub, canManage, onChanged }) {
+  const { toast } = useToast();
+  const parcel = order.parcels.find((p) => p.id === sub.id);
+  const [next, setNext] = useState(sub.nextStatuses?.[0]?.status ?? '');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const move = async () => {
+    setBusy(true);
+    try {
+      await shopApi.adminSetStatus(order.orderNumber, sub.subOrderNumber, { status: next, reason: reason || undefined });
+      toast(next === 'CANCELLED' ? 'Parcel cancelled.' : 'Status updated.');
+      setReason('');
+      onChanged();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="border border-border rounded-md p-lg space-y-md">
+      <div className="flex flex-wrap items-start justify-between gap-md">
+        <div>
+          <p className="font-title text-body-medium text-on-surface tabular-nums">{sub.subOrderNumber} · {parcel?.vendor.name}</p>
+          <p className="font-label text-label text-logo-slate">{sub.fulfilment === 'warehouse' ? 'Martify warehouse' : 'Vendor ships'} · Tracking {sub.trackingNumber} · {formatRand(sub.money.customerPaid)} paid · Commission {formatRand(sub.money.commission)}</p>
+        </div>
+        <Badge tone={statusTone(sub.status)} size="sm">{sub.statusLabel}</Badge>
+      </div>
+      <ul className="font-body text-body-sm space-y-xs">
+        {sub.items.map((i) => <li key={i.id} className="flex justify-between gap-md"><span>{i.name} <span className="text-logo-slate">× {i.quantity}{i.cancelledQuantity > 0 && ` (${i.cancelledQuantity} cancelled)`}</span></span><span className="tabular-nums">{formatRand(i.lineTotal)}</span></li>)}
+      </ul>
+      {canManage && sub.nextStatuses?.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-sm items-end">
+          <Field className="sm:col-span-5" as="select" label="Move to" value={next} onChange={(e) => setNext(e.target.value)}>{sub.nextStatuses.map((n) => <option key={n.status} value={n.status}>{n.label}</option>)}</Field>
+          <Field className="sm:col-span-5" label={next === 'CANCELLED' ? 'Reason (required)' : 'Reason (optional)'} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Button className="sm:col-span-2" loading={busy} disabled={!next || (next === 'CANCELLED' && reason.trim().length < 3)} onClick={move}>Apply</Button>
+        </div>
+      )}
+      <StatusHistory history={sub.history} />
+    </section>
+  );
+}
+
+/** Admin › Orders: server-side filters and paging, with a detail view showing the status history. */
 export default function AdminOrdersPage() {
   usePageTitle('Orders');
-  const { data, loading, reload } = useAsync(() => getAdminOrders(), []);
-  const [openId, setOpenId] = useOpenParam();
-  const [run, busy] = useAction();
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [refund, setRefund] = useState(null);
-  const order = data?.find((o) => o.id === openId);
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const canManage = user?.permissions?.includes('orders.manage');
+  const [filters, setFilters] = useState({ status: '', paymentState: '', vendor: '', q: '', from: '', to: '' });
+  const [page, setPage] = useState(1);
+  const q = useDebounce(filters.q, 300).trim();
+  const set = (k) => (e) => { setFilters((f) => ({ ...f, [k]: e.target.value })); setPage(1); };
+  const query = useAsync(() => shopApi.adminOrders({ ...filters, q: q || undefined, page, pageSize: 15 }), [filters.status, filters.paymentState, filters.vendor, q, filters.from, filters.to, page]);
+  const vendors = useAsync(() => getVendors(), []);
+  const [openNumber, setOpenNumber] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const detail = useAsync(() => (openNumber ? shopApi.adminOrder(openNumber) : Promise.resolve(null)), [openNumber]);
 
-  const doRefund = async (e) => {
-    e.preventDefault();
-    const ok = await run('refund', () => refundOrder(order.id, Number(refund.amount), refund.reason), 'Refund sent to the original payment method.');
-    if (ok) { setRefund(null); reload(); }
+  const cancelOrder = async (reason) => {
+    setBusy(true);
+    try {
+      await shopApi.adminCancelOrder(openNumber, { reason });
+      toast('Order cancelled. Refunds are sent for paid parcels.');
+      setCancelling(false);
+      detail.reload();
+      query.reload();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const counts = query.data?.counts ?? {};
   const columns = [
-    { key: 'id', header: 'Order', render: (o) => <span className="text-primary tabular-nums">#{o.id}</span> },
-    { key: 'placedAt', header: 'Placed', render: (o) => <span className="tabular-nums text-logo-slate whitespace-nowrap">{formatDateTime(o.placedAt)}</span> },
-    { key: 'customer', header: 'Customer' },
-    { key: 'channel', header: 'Delivery', render: (o) => <span className="text-logo-slate">{o.channel}</span> },
-    { key: 'vendors', header: 'Vendors', sort: (o) => o.vendorIds.length, render: (o) => o.vendorIds.length },
-    { key: 'status', header: 'Status', render: (o) => <StatusBadge status={o.status} size="sm" /> },
-    { key: 'total', header: 'Total', align: 'right', render: (o) => formatRand(o.total) },
+    { key: 'n', header: 'Order', render: (o) => <><span className="font-medium tabular-nums">{o.orderNumber}</span><span className="block font-label text-label text-logo-slate">{formatDateTime(o.placedAt)}</span></> },
+    { key: 'c', header: 'Customer', render: (o) => <>{o.customerName}<span className="block font-label text-label text-logo-slate">{o.email}</span></> },
+    { key: 'v', header: 'Vendors', render: (o) => o.vendors.join(', ') },
+    { key: 's', header: 'Status', render: (o) => <Badge tone={statusTone(o.status)} size="sm">{o.statusLabel}</Badge> },
+    { key: 'p', header: 'Payment', render: (o) => (paymentRepeatsStatus(o.statusLabel, o.paymentState) ? <span className="text-logo-slate">As status</span> : <Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge>) },
+    { key: 't', header: 'Total', align: 'right', render: (o) => formatRand(o.total) },
   ];
 
   return (
-    <PortalPage title="Orders" description="Every customer order, split into one sub-order per vendor." actions={<Button variant="secondary" icon="download" onClick={async () => downloadCsv('martify-payments.csv', await runReport('reconciliation'))}>Export</Button>}>
-      <DataTable
-        columns={columns}
-        rows={data ?? []}
-        loading={loading}
-        onRowClick={(o) => setOpenId(o.id)}
-        searchText={(o) => `${o.id} ${o.customer} ${o.email} ${o.payfastRef} ${o.destination}`}
-        searchPlaceholder="Order, customer, email or PayFast ref"
-        filters={[
-          { value: 'all', label: 'All' },
-          { value: 'attention', label: 'Needs attention', test: (o) => ATTENTION.includes(o.status) },
-          { value: 'progress', label: 'In progress', test: (o) => ![...ATTENTION, ...DONE, ...CLOSED].includes(o.status) },
-          { value: 'done', label: 'Completed', test: (o) => DONE.includes(o.status) },
-          { value: 'closed', label: 'Cancelled & refunded', test: (o) => CLOSED.includes(o.status) },
-        ]}
-      />
+    <PortalPage title="Orders" description="All customer orders. Filters and pages come from the server.">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-md bg-surface border border-border rounded-md p-lg">
+        <Field as="select" label="Status" value={filters.status} onChange={set('status')}>
+          <option value="">All statuses</option>
+          {ORDER_STATUSES.map((s) => <option key={s} value={s}>{label(s)}{counts[s] ? ` (${counts[s]})` : ''}</option>)}
+        </Field>
+        <Field as="select" label="Payment" value={filters.paymentState} onChange={set('paymentState')}>
+          <option value="">Any</option>{Object.entries(PAYMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Field>
+        <Field as="select" label="Vendor" value={filters.vendor} onChange={set('vendor')}>
+          <option value="">All vendors</option>{(vendors.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Field>
+        <Field label="From" type="date" value={filters.from} onChange={set('from')} />
+        <Field label="To" type="date" value={filters.to} onChange={set('to')} />
+        <Field label="Search" placeholder="Order, email or tracking" value={filters.q} onChange={set('q')} icon="search" />
+      </div>
+      <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(o) => setOpenNumber(o.orderNumber)} rowKey={(o) => o.orderNumber} empty="No orders match these filters" emptyText="Change or clear the filters." />
 
-      <Drawer padded open={Boolean(order)} onClose={() => setOpenId(null)} title={order ? `Order #${order.id}` : ''} width="max-w-xl"
-        footer={order && (
-          <div className="flex flex-wrap gap-sm justify-end">
-            {order.status === 'Ready for collection' && <Button variant="secondary" loading={busy === 'hold'} onClick={async () => { if (await run('hold', () => extendHold(order.id, 3), 'Hold extended by 3 days. The customer is notified.')) reload(); }}>Extend hold 3 days</Button>}
-            {CANCELLABLE.includes(order.status) && <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel order</Button>}
-            {!['Pending payment', 'Payment failed', 'Cancelled', 'Refunded'].includes(order.status) && <Button onClick={() => setRefund({ amount: String(order.total - (order.refunded ?? 0)), reason: '' })}>Issue refund</Button>}
-          </div>
-        )}
-      >
-        {order && (
-          <div className="space-y-lg">
-            <StatusBadge status={order.status} />
-            <DetailList items={[
-              ['Placed', formatDateTime(order.placedAt)],
-              ['Customer', order.customer],
-              ['Email', order.email],
-              ['Delivery', `${order.channel} · ${order.destination}`],
-              ['Payment', order.payment],
-              ['PayFast reference', order.payment === 'Wallet' ? '—' : order.payfastRef],
-              order.holdExtendedDays && ['Hold extended', `${order.holdExtendedDays} days`],
-              order.refunded && ['Refunded', formatRand(order.refunded)],
-            ]} />
-            {order.vendorIds.map((vid, i) => (
-              <section key={vid} className="rounded-md border border-border p-md space-y-sm">
-                <h3 className="font-body text-body-medium text-on-surface">Sub-order {order.id}-{String.fromCharCode(65 + i)} · {vendorName(vid)}</h3>
-                <ul className="font-body text-body-sm divide-y divide-border">
-                  {order.lines.filter((l) => l.vendorId === vid).map((l, j) => (
-                    <li key={l.productId + j} className="flex justify-between gap-md py-xs"><span>{l.name} ×{l.qty}</span><span className="tabular-nums">{formatRand(l.price * l.qty)}</span></li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <dl className="font-body text-body-sm space-y-xs border-t border-border pt-md">
-              <div className="flex justify-between"><dt className="text-logo-slate">Subtotal</dt><dd className="tabular-nums">{formatRand(order.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt className="text-logo-slate">Delivery</dt><dd className="tabular-nums">{order.delivery ? formatRand(order.delivery) : 'Free'}</dd></div>
-              <div className="flex justify-between font-title text-body-medium"><dt>Total</dt><dd className="tabular-nums">{formatRand(order.total)}</dd></div>
-            </dl>
-          </div>
-        )}
-      </Drawer>
-
-      <ReasonModal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this order?" description="The customer is refunded in full to the original payment method and every vendor is told to stop." options={CANCEL_REASONS} confirmLabel="Cancel order" busy={busy === 'cancel'}
-        onConfirm={async (reason) => { if (await run('cancel', () => cancelAdminOrder(order.id, reason), 'Order cancelled and refund started.')) { setCancelOpen(false); reload(); } }} />
-
-      <Modal open={Boolean(refund)} onClose={() => setRefund(null)} title="Issue a refund" size="sm">
-        {refund && order && (
-          <form onSubmit={doRefund} noValidate className="space-y-lg">
-            <p className="font-body text-body-sm text-logo-slate">Goes back to {order.payment.includes('Wallet') ? 'the wallet and card used' : 'the original payment method'}. Up to {formatRand(order.total - (order.refunded ?? 0))}.</p>
-            <Field label="Amount (R)" inputMode="decimal" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} />
-            <Field as="textarea" rows={2} label="Reason (shown on the refund record)" value={refund.reason} onChange={(e) => setRefund({ ...refund, reason: e.target.value })} />
-            <div className="flex justify-end gap-sm"><Button variant="ghost" onClick={() => setRefund(null)}>Cancel</Button><Button type="submit" loading={busy === 'refund'}>Refund</Button></div>
-          </form>
-        )}
+      <Modal open={Boolean(openNumber)} onClose={() => setOpenNumber(null)} title={`Order ${openNumber ?? ''}`} size="lg" padded={false}>
+        <div className="p-xl space-y-lg">
+          <AsyncState query={detail}>
+            {(o) => o && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-lg font-body text-body-sm">
+                  <div className="rounded-md bg-muted p-lg">
+                    <p className="font-label text-label text-logo-slate mb-xs">Customer</p>
+                    <p className="text-on-surface">{o.customer.name}<br />{o.contact.email}{o.contact.phone && ` · ${o.contact.phone}`}</p>
+                    <p className="font-label text-label text-logo-slate mt-sm mb-xs">{o.retailPoint ? 'Collect at' : 'Deliver to'}</p>
+                    <p className="text-on-surface">{o.retailPoint ? `${o.retailPoint.name}, ${o.retailPoint.city}` : o.shippingAddress && `${o.shippingAddress.recipient}, ${o.shippingAddress.line1}, ${o.shippingAddress.suburb ? `${o.shippingAddress.suburb}, ` : ''}${o.shippingAddress.city}, ${o.shippingAddress.province} ${o.shippingAddress.postalCode}`}</p>
+                  </div>
+                  <dl className="rounded-md border border-border p-lg space-y-xs">
+                    <div className="flex justify-between"><dt className="text-logo-slate">Status</dt><dd><Badge tone={statusTone(o.status)} size="sm">{o.statusLabel}</Badge></dd></div>
+                    <div className="flex justify-between"><dt className="text-logo-slate">Payment</dt><dd>{paymentRepeatsStatus(o.statusLabel, o.paymentState) ? <span className="text-logo-slate">As status</span> : <Badge tone={paymentTone(o.paymentState)} size="sm">{PAYMENT_LABELS[o.paymentState]}</Badge>}</dd></div>
+                    <div className="flex justify-between"><dt className="text-logo-slate">Subtotal</dt><dd className="tabular-nums">{formatRand(o.subtotal)}</dd></div>
+                    {o.discount > 0 && <div className="flex justify-between"><dt className="text-logo-slate">Discount {o.couponCode && `(${o.couponCode})`}</dt><dd className="tabular-nums">{formatDeduction(o.discount)}</dd></div>}
+                    <div className="flex justify-between"><dt className="text-logo-slate">Delivery</dt><dd className="tabular-nums">{formatRand(o.deliveryFee)}</dd></div>
+                    <div className="flex justify-between font-title text-body-medium border-t border-border pt-xs"><dt>Total</dt><dd className="tabular-nums">{formatRand(o.total)}</dd></div>
+                    {o.payments.map((p) => <p key={p.reference} className="font-label text-label text-logo-slate">{p.reference} · {p.status} · {p.mode}{p.refunded > 0 && ` · refunded ${formatRand(p.refunded)}`}</p>)}
+                  </dl>
+                </div>
+                {o.subOrders.map((s) => <AdminParcel key={s.id} order={o} sub={s} canManage={canManage} onChanged={() => { detail.reload(); query.reload(); }} />)}
+                <section className="border border-border rounded-md p-lg"><StatusHistory history={o.history} label="Whole-order history" /></section>
+                {canManage && o.canCancel !== false && o.status !== 'CANCELLED' && <div className="flex justify-end"><Button variant="danger" icon="cancel" onClick={() => setCancelling(true)}>Cancel the whole order</Button></div>}
+              </>
+            )}
+          </AsyncState>
+        </div>
       </Modal>
+      <ReasonModal open={cancelling} onClose={() => setCancelling(false)} title="Cancel this order?" description="Every parcel is cancelled, stock is released and paid parcels are refunded to the customer." confirmLabel="Cancel order" onConfirm={cancelOrder} busy={busy} />
     </PortalPage>
   );
 }

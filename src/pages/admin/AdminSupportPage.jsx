@@ -1,89 +1,96 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
-import useAction from '../../hooks/useAction';
-import useOpenParam from '../../hooks/useOpenParam';
+import useDebounce from '../../hooks/useDebounce';
 import PortalPage from '../../components/portal/PortalPage';
-import DataTable from '../../components/portal/DataTable';
-import StatusBadge from '../../components/portal/StatusBadge';
+import ServerTable from '../../components/portal/ServerTable';
+import AsyncState from '../../components/ui/AsyncState';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Drawer from '../../components/ui/Drawer';
+import Checkbox from '../../components/ui/Checkbox';
 import Field from '../../components/ui/Field';
-import { getAdminTickets, getStaff, replyTicket, resendCollectionPin, updateTicket } from '../../services/adminApi';
+import Modal from '../../components/ui/Modal';
+import Tabs from '../../components/ui/Tabs';
+import { shopApi } from '../../services/shopApi';
+import { ADMIN_TICKET_STATUS } from '../../utils/status';
+import { useToast } from '../../context/ToastContext';
 import { cx, formatDateTime } from '../../utils/format';
 
-/** Customer support queue (Stitch "Customer Support Queue"). */
+/** Admin › Customer support: view, reply and close tickets. */
 export default function AdminSupportPage() {
   usePageTitle('Customer Support');
-  const { data, loading, reload } = useAsync(() => getAdminTickets(), []);
-  const team = useAsync(() => getStaff(), []);
-  const [openId, setOpenId] = useOpenParam();
-  const [run, busy] = useAction();
-  const [msg, setMsg] = useState('');
-  const [internal, setInternal] = useState(false);
-  const t = data?.find((x) => x.id === openId);
-  const agents = (team.data?.staff ?? []).filter((s) => ['super-admin', 'marketplace-admin', 'finance-admin'].includes(s.role) && s.status === 'Active');
+  const { toast } = useToast();
+  const [status, setStatus] = useState('');
+  const [text, setText] = useState('');
+  const [page, setPage] = useState(1);
+  const q = useDebounce(text, 300).trim();
+  const query = useAsync(() => shopApi.adminTickets({ status, q: q || undefined, page, pageSize: 15 }), [status, q, page]);
+  const [openRef, setOpenRef] = useState(null);
+  const detail = useAsync(() => (openRef ? shopApi.adminTicket(openRef) : Promise.resolve(null)), [openRef]);
+  const [body, setBody] = useState('');
+  const [close, setClose] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const send = async (e) => {
+  const afterChange = () => { detail.reload(); query.reload(); };
+  const reply = async (e) => {
     e.preventDefault();
-    if (await run('send', () => replyTicket(t.id, msg, { internal }), internal ? 'Note added.' : 'Reply sent to the customer.')) { setMsg(''); reload(); }
+    setBusy(true);
+    setError('');
+    try {
+      await shopApi.adminReplyTicket(openRef, { body, close });
+      toast(close ? 'Reply sent and ticket closed.' : 'Reply sent.');
+      setBody('');
+      setClose(false);
+      afterChange();
+    } catch (err) {
+      setError(err.fields?.body ?? err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const counts = query.data?.counts ?? {};
   const columns = [
-    { key: 'id', header: 'Ticket', render: (x) => <span className="tabular-nums">{x.id}</span> },
-    { key: 'subject', header: 'Subject', render: (x) => <div><p className="text-on-surface max-w-[280px] truncate">{x.subject}</p><p className="font-label text-label text-logo-slate">{x.customer} · {x.category}</p></div> },
-    { key: 'priority', header: 'Priority', render: (x) => <StatusBadge status={x.priority} size="sm" /> },
-    { key: 'assignee', header: 'Assigned to', render: (x) => x.assignee ?? <span className="text-logo-slate">Unassigned</span> },
-    { key: 'status', header: 'Status', render: (x) => <StatusBadge status={x.status} size="sm" /> },
-    { key: 'updatedAt', header: 'Updated', render: (x) => <span className="tabular-nums text-logo-slate whitespace-nowrap">{formatDateTime(x.updatedAt)}</span> },
+    { key: 'r', header: 'Ticket', render: (t) => <><span className="font-medium">{t.reference}</span><span className="block font-label text-label text-logo-slate">{t.category}</span></> },
+    { key: 's', header: 'Subject', render: (t) => <>{t.subject}{t.orderNumber && <span className="block font-label text-label text-logo-slate">Order {t.orderNumber}</span>}</> },
+    { key: 'c', header: 'Customer', render: (t) => <>{t.customer.name}<span className="block font-label text-label text-logo-slate">{t.customer.email}</span></> },
+    { key: 'st', header: 'Status', render: (t) => <Badge tone={ADMIN_TICKET_STATUS[t.status].tone} size="sm">{ADMIN_TICKET_STATUS[t.status].label}</Badge> },
+    { key: 'u', header: 'Updated', render: (t) => formatDateTime(t.updatedAt) },
   ];
 
   return (
-    <PortalPage title="Customer support" description="Tickets from the help centre and account pages.">
-      <DataTable columns={columns} rows={data ?? []} loading={loading} onRowClick={(x) => { setOpenId(x.id); setMsg(''); setInternal(false); }} minWidth={860} searchText={(x) => `${x.id} ${x.subject} ${x.customer} ${x.orderId}`} searchPlaceholder="Ticket, customer or order"
-        filters={[
-          { value: 'open', label: 'Open', test: (x) => x.status === 'Open' },
-          { value: 'unassigned', label: 'Unassigned', test: (x) => !x.assignee && x.status !== 'Resolved' },
-          { value: 'waiting', label: 'Awaiting customer', test: (x) => x.status === 'Awaiting customer' },
-          { value: 'resolved', label: 'Resolved', test: (x) => x.status === 'Resolved' },
-          { value: 'all', label: 'All' },
-        ]} />
-      <Drawer padded open={Boolean(t)} onClose={() => setOpenId(null)} title={t ? `${t.id} · ${t.customer}` : ''} width="max-w-xl">
-        {t && (
-          <div className="space-y-lg">
-            <p className="font-body text-body-medium text-on-surface">{t.subject}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
-              <Field as="select" label="Status" value={t.status} onChange={async (e) => { if (await run('st', () => updateTicket(t.id, { status: e.target.value }))) reload(); }}>{['Open', 'Awaiting customer', 'Resolved'].map((s) => <option key={s}>{s}</option>)}</Field>
-              <Field as="select" label="Priority" value={t.priority} onChange={async (e) => { if (await run('pr', () => updateTicket(t.id, { priority: e.target.value }))) reload(); }}>{['Low', 'Normal', 'High', 'Urgent'].map((s) => <option key={s}>{s}</option>)}</Field>
-              <Field as="select" label="Assigned to" value={t.assignee ?? ''} onChange={async (e) => { if (await run('as', () => updateTicket(t.id, { assignee: e.target.value || null }))) reload(); }}>
-                <option value="">Unassigned</option>{agents.map((a) => <option key={a.id}>{a.name}</option>)}
-              </Field>
-            </div>
-            {t.orderId && (
-              <div className="flex flex-wrap items-center gap-sm">
-                <Link to={`/admin/orders?open=${t.orderId}`} className="font-navigation text-navigation text-primary hover:underline">Order #{t.orderId}</Link>
-                {t.category === 'Collection' && <Button size="sm" variant="secondary" icon="sms" loading={busy === 'pin'} onClick={() => run('pin', () => resendCollectionPin(t.orderId), 'Collection PIN sent again (by email until SMS is set up).')}>Resend collection PIN</Button>}
-              </div>
+    <PortalPage title="Customer support" description="Tickets from customers. Replying notifies the customer.">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-md">
+        <Tabs value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[{ value: '', label: 'All' }, { value: 'OPEN', label: `Open${counts.OPEN != null ? ` (${counts.OPEN})` : ''}` }, { value: 'AWAITING_CUSTOMER', label: 'Waiting for customer' }, { value: 'CLOSED', label: 'Closed' }]} />
+        <Field className="lg:w-80" label="Search" placeholder="Reference, subject, email or order" value={text} onChange={(e) => { setText(e.target.value); setPage(1); }} icon="search" />
+      </div>
+      <ServerTable columns={columns} query={query} onPage={setPage} onRowClick={(t) => setOpenRef(t.reference)} empty="No tickets" emptyText="Tickets customers create will show up here." />
+
+      <Modal open={Boolean(openRef)} onClose={() => setOpenRef(null)} title={`Ticket ${openRef ?? ''}`} size="lg" padded={false}>
+        <div className="p-xl space-y-lg">
+          <AsyncState query={detail}>
+            {(t) => t && (
+              <>
+                <div className="flex flex-wrap justify-between gap-md">
+                  <div><p className="font-title text-body-medium">{t.subject}</p><p className="font-label text-label text-logo-slate">{t.customer.name} · {t.customer.email} · {t.category}{t.orderNumber && ` · Order ${t.orderNumber}`}</p></div>
+                  <Badge tone={ADMIN_TICKET_STATUS[t.status].tone}>{ADMIN_TICKET_STATUS[t.status].label}</Badge>
+                </div>
+                <ol className="space-y-md max-h-72 overflow-y-auto">
+                  {t.messages.map((m) => <li key={m.id} className={cx('max-w-[90%] rounded-md p-md font-body text-body-sm', m.from === 'staff' ? 'ml-auto bg-primary text-on-primary' : 'bg-muted text-on-surface')}><p className="font-label text-label opacity-80 mb-xs">{m.author} · {formatDateTime(m.createdAt)}</p><p className="whitespace-pre-line">{m.body}</p></li>)}
+                </ol>
+                {t.status === 'CLOSED' ? <p className="font-body text-body-sm text-logo-slate">This ticket is closed.</p> : (
+                  <form onSubmit={reply} noValidate className="space-y-md">
+                    <Field as="textarea" rows={4} label="Reply to the customer" value={body} onChange={(e) => setBody(e.target.value)} error={error} />
+                    <Checkbox label="Close the ticket after sending" checked={close} onChange={(e) => setClose(e.target.checked)} />
+                    <div className="flex justify-between gap-sm"><Button variant="ghost" onClick={() => setOpenRef(null)}>Cancel</Button><Button type="submit" loading={busy} disabled={!body.trim()}>Send reply</Button></div>
+                  </form>
+                )}
+              </>
             )}
-            <ol className="space-y-md">
-              {t.messages.map((m, i) => (
-                <li key={i} className={cx('rounded-md p-md font-body text-body-sm', m.from === 'customer' ? 'bg-muted mr-xl' : m.from === 'note' ? 'border border-dashed border-border ml-xl' : 'bg-primary text-on-primary ml-xl')}>
-                  <p className={cx('font-label text-label mb-xs', m.from === 'agent' ? 'text-border' : 'text-logo-slate')}>{m.from === 'customer' ? t.customer : m.from === 'note' ? `Internal note · ${m.by}` : m.by ?? 'Martify support'} · {formatDateTime(m.at)}</p>
-                  <p className="whitespace-pre-line">{m.body}</p>
-                </li>
-              ))}
-            </ol>
-            <form onSubmit={send} className="space-y-sm" noValidate>
-              <Field as="textarea" rows={3} label={internal ? 'Internal note (staff only)' : 'Reply to customer'} value={msg} onChange={(e) => setMsg(e.target.value)} />
-              <div className="flex items-center justify-between gap-sm">
-                <label className="inline-flex items-center gap-xs font-body text-body-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="rounded text-primary focus:ring-primary" />Internal note</label>
-                <Button type="submit" loading={busy === 'send'} disabled={!msg.trim()}>{internal ? 'Add note' : 'Send reply'}</Button>
-              </div>
-            </form>
-          </div>
-        )}
-      </Drawer>
+          </AsyncState>
+        </div>
+      </Modal>
     </PortalPage>
   );
 }

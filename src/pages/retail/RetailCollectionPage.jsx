@@ -1,118 +1,101 @@
 import { useState } from 'react';
 import usePageTitle from '../../hooks/usePageTitle';
-import useAction from '../../hooks/useAction';
 import PortalPage from '../../components/portal/PortalPage';
 import ScanBox from '../../components/ops/ScanBox';
+import Section from '../../components/ops/Section';
 import Button from '../../components/ui/Button';
-import Checkbox from '../../components/ui/Checkbox';
+import Field from '../../components/ui/Field';
 import Icon from '../../components/ui/Icon';
-import { completeCollection, devCollectionCodes, lookupCollection, verifyCollection } from '../../services/opsApi';
-import { cx } from '../../utils/format';
+import { rp, COLLECT_QR } from '../../services/logisticsApi';
+import { daysText } from '../../components/ops/status';
+import { cx, formatDateTime } from '../../utils/format';
 
-const STEPS = ['Find', 'Check code', 'Hand over'];
+/** What to tell the operator for each way a collection can fail. */
+function explain(err) {
+  if (err.status === 422) return { icon: 'lock_open', tone: 'warn', title: 'That code is not right', text: `${err.message} Ask the customer to check the latest message from Martify.` };
+  if (err.status === 429) return { icon: 'lock', tone: 'bad', title: 'This parcel is locked', text: `${err.message} Do not hand it over. The customer can try again later.` };
+  if (err.status === 410) return { icon: 'event_busy', tone: 'bad', title: 'The code has expired', text: `${err.message} Do not hand it over. The parcel goes back to the sender.` };
+  if (err.status === 409) return { icon: 'block', tone: 'bad', title: 'Cannot be collected', text: err.message };
+  if (err.status === 404) return { icon: 'search_off', tone: 'warn', title: 'Parcel not found at this Retail Point', text: 'Check the tracking number. The parcel may be at another Retail Point.' };
+  return { icon: 'error', tone: 'bad', title: 'Something went wrong', text: err.message };
+}
 
 /**
- * Customer collection (Stitch "Customer Collection"). A parcel can never be marked collected
- * without a successful PIN or QR check (planning doc 2.6): the API refuses it.
+ * Customer collection. A parcel can never be handed over without the one-time code: scan the customer's QR code
+ * (it carries the parcel and the code), or enter the tracking number and the 6-digit code.
  */
 export default function RetailCollectionPage() {
   usePageTitle('Customer Collection');
-  const [parcel, setParcel] = useState(null);
-  const [method, setMethod] = useState('OTP');
-  const [pin, setPin] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [check, setCheck] = useState(null);
-  const [idChecked, setIdChecked] = useState(false);
+  const [tracking, setTracking] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
-  const [run, busy] = useAction();
-  const step = done ? 3 : check ? 2 : parcel ? 1 : 0;
-  const testCode = import.meta.env.DEV && parcel && devCollectionCodes(parcel.id);
+  const [problem, setProblem] = useState(null);
+  const [parcel, setParcel] = useState(null);
 
-  const reset = () => { setParcel(null); setPin(''); setPinError(''); setCheck(null); setIdChecked(false); setDone(null); setMethod('OTP'); };
-
-  const find = async (code) => {
-    const p = await lookupCollection(code);
-    setParcel(p);
-    if (p.viaQr) { setMethod('QR'); setCheck(await verifyCollection(p.id, { method: 'QR', code })); }
-    return null;
-  };
-  const verifyPin = async (e) => {
-    e.preventDefault();
+  const reset = () => { setTracking(''); setCode(''); setDone(null); setProblem(null); setParcel(null); };
+  const collect = async (body) => {
+    setBusy(true); setProblem(null);
     try {
-      setCheck(await verifyCollection(parcel.id, { method: 'OTP', code: pin }));
-      setPinError('');
-    } catch (err) { setPinError(err.message); }
+      const r = await rp.collect(body);
+      setDone(r);
+    } catch (err) {
+      setProblem(explain(err));
+    } finally {
+      setBusy(false);
+    }
   };
-  const scanQr = async (code) => { setCheck(await verifyCollection(parcel.id, { method: 'QR', code })); return null; };
-  const handOver = async () => {
-    const res = await run('hand', () => completeCollection(parcel.id, check.token, { idChecked }));
-    if (res) setDone(res);
+  // Step 1: a scanner reads the customer's QR (collects at once) or the parcel label (shows the parcel and asks for the code).
+  const onScan = async (text) => {
+    setProblem(null);
+    if (COLLECT_QR.test(text.trim())) { await collect({ code: text.trim() }); return null; }
+    const t = text.trim().toUpperCase();
+    const res = await rp.parcels({ view: 'ready', q: t, pageSize: 5 });
+    const p = res.items.find((x) => x.trackingNumber === t) ?? (res.items.length === 1 ? res.items[0] : null);
+    if (!p) throw new Error('No parcel with that tracking number is waiting for collection here.');
+    setParcel(p); setTracking(p.trackingNumber);
+    return `Found ${p.trackingNumber}. Ask the customer for their code.`;
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    if (!/^\d{4,10}$/.test(code.trim())) { setProblem({ icon: 'pin', tone: 'warn', title: 'Enter the code', text: 'The code is 6 digits. It is in the message the customer got from Martify.' }); return; }
+    collect({ trackingNumber: tracking, code: code.trim() });
   };
 
+  if (done) {
+    return (
+      <PortalPage title="Customer collection">
+        <div className="max-w-xl bg-[#E7F5EE] border border-success rounded-md p-xl space-y-md text-center">
+          <Icon name="check_circle" className="text-success text-[64px]" />
+          <h2 className="font-title text-title-md text-success">Handed over</h2>
+          <p className="font-body text-body">Parcel {done.trackingNumber} was collected. The collection fee was recorded.</p>
+          <Button size="lg" icon="how_to_reg" onClick={reset}>Next customer</Button>
+        </div>
+      </PortalPage>
+    );
+  }
   return (
-    <PortalPage title="Customer collection" description="Find the parcel, check the customer's PIN or QR code, then hand it over." width="max-w-5xl">
-      <ol className="grid grid-cols-3 gap-sm" aria-label="Steps">
-        {STEPS.map((s, i) => (
-          <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('flex items-center gap-xs rounded-md px-sm py-sm font-label text-label', i < step ? 'bg-[#E7F5EE] text-success' : i === step ? 'bg-primary text-on-primary' : 'bg-muted text-logo-slate')}>
-            <Icon name={i < step ? 'check_circle' : 'radio_button_unchecked'} className="shrink-0 hidden sm:inline" /><span className="truncate">{i + 1}. {s}</span>
-          </li>
-        ))}
-      </ol>
-
-      {!parcel && (
-        <section className="bg-surface border border-border rounded-md p-lg sm:p-xl">
-          <ScanBox label="Scan the customer's QR code, or type the order or parcel number" onScan={find} samples={['MTF-89451', 'MTFQR-89410', 'MTF-89302']} />
-        </section>
-      )}
-
-      {parcel && !done && (
-        <section className="bg-surface border-2 border-primary rounded-md p-lg sm:p-xl space-y-lg">
-          <div className="flex flex-wrap items-start justify-between gap-md">
-            <div>
-              <p className="font-label text-label text-logo-slate">Order {parcel.orderId} · {parcel.items} item{parcel.items > 1 ? 's' : ''}</p>
-              <h2 className="font-title text-title-md text-on-surface">{parcel.customer}</h2>
-              <p className="font-body text-body-sm text-logo-slate">Day {parcel.holdDay} of 7</p>
-            </div>
-            <div className="text-right"><p className="font-label text-label text-logo-slate">Shelf</p><p className="font-display text-section-display text-primary tabular-nums">{parcel.shelf}</p></div>
+    <PortalPage title="Customer collection" description="Check the customer's code before you hand the parcel over.">
+      <div className="max-w-xl space-y-lg">
+        <Section title="1. Scan the customer's QR code, or the parcel label">
+          <ScanBox label="QR code or tracking number" placeholder="Scan or type" onScan={onScan} />
+        </Section>
+        {parcel && (
+          <Section title="2. Enter the customer's code">
+            <p className="font-body text-body-sm"><span className="font-medium">{parcel.trackingNumber}</span> · {parcel.customerName} · {parcel.orderNumber}<br /><span className="text-logo-slate">Ready since {formatDateTime(parcel.readyAt)} · {parcel.holdExpired ? 'holding time is over' : daysText(parcel.holdUntil)}</span></p>
+            <form onSubmit={submit} className="space-y-md" noValidate>
+              <Field label="Collection code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} inputClassName="h-14 text-center text-title-md tracking-[0.4em]" autoFocus />
+              <div className="flex gap-sm"><Button type="submit" size="lg" loading={busy} icon="verified_user">Check code and hand over</Button><Button type="button" variant="ghost" size="lg" onClick={reset}>Start again</Button></div>
+            </form>
+          </Section>
+        )}
+        {problem && (
+          <div role="alert" className={cx('rounded-md border p-lg flex gap-md', problem.tone === 'bad' ? 'bg-[#FDECEC] border-error' : 'bg-[#FFF6E5] border-[#E0A100]')}>
+            <Icon name={problem.icon} className={cx('text-[32px] shrink-0', problem.tone === 'bad' ? 'text-error' : 'text-[#9A6B00]')} />
+            <div><p className="font-title text-body-medium">{problem.title}</p><p className="font-body text-body-sm">{problem.text}</p></div>
           </div>
-
-          {!check ? (
-            <div className="space-y-md">
-              <div className="flex gap-sm" role="radiogroup" aria-label="Check method">
-                {[['OTP', 'Collection PIN'], ['QR', 'QR code']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={method === v} onClick={() => setMethod(v)} className={cx('flex-1 h-12 rounded-md border-2 font-body text-body-medium', method === v ? 'border-primary text-primary bg-muted' : 'border-border')}>{l}</button>)}
-              </div>
-              {method === 'OTP' ? (
-                <form onSubmit={verifyPin} className="space-y-sm">
-                  <label className="block">
-                    <span className="block font-label text-label text-logo-slate mb-xs">Ask the customer for the 4-digit PIN from their SMS or email</span>
-                    <input value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, 4)); setPinError(''); }} inputMode="numeric" autoComplete="one-time-code" autoFocus aria-invalid={Boolean(pinError)}
-                      className="w-full sm:w-64 h-16 rounded-md border-2 border-secondary text-center font-display text-section-display tracking-[0.5em] tabular-nums focus:border-primary outline-none" />
-                  </label>
-                  {pinError && <p role="alert" className="font-body text-body-sm text-error">{pinError}</p>}
-                  <Button type="submit" size="lg" disabled={pin.length !== 4}>Check PIN</Button>
-                </form>
-              ) : <ScanBox label="Scan the QR code on the customer's phone" onScan={scanQr} samples={testCode ? [testCode.qr] : []} />}
-              {testCode && method === 'OTP' && <p className="font-label text-label text-logo-slate">Test PIN (dev only): {testCode.pin}</p>}
-            </div>
-          ) : (
-            <div className="space-y-md animate-fade-in">
-              <p className="flex items-center gap-sm rounded-md bg-[#E7F5EE] text-success px-md py-sm font-body text-body-medium"><Icon name="verified" />{check.method === 'QR' ? 'QR code' : 'PIN'} verified</p>
-              <Checkbox checked={idChecked} onChange={(e) => setIdChecked(e.target.checked)} label={`The person collecting is ${parcel.customer} or someone they sent with the code`} />
-              <Button size="lg" block icon="handshake" disabled={!idChecked} loading={busy === 'hand'} onClick={handOver}>Hand over parcel</Button>
-            </div>
-          )}
-          <Button variant="ghost" onClick={reset}>Cancel</Button>
-        </section>
-      )}
-
-      {done && (
-        <section className="bg-surface border border-border rounded-md p-xl text-center space-y-md animate-scale-in" aria-live="polite">
-          <Icon name="task_alt" className="text-success text-[48px]" />
-          <p className="font-title text-title-md">Collected</p>
-          <p className="font-body text-body-sm text-logo-slate">{done.orderId} handed to {done.customer}. The customer gets a confirmation and R10 is added to your earnings.</p>
-          <Button size="lg" onClick={reset}>Next customer</Button>
-        </section>
-      )}
+        )}
+      </div>
     </PortalPage>
   );
 }

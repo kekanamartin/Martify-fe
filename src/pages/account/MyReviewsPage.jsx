@@ -3,113 +3,107 @@ import { Link } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import AccountPage from '../../components/portal/PortalPage';
-import StatusBadge from '../../components/portal/StatusBadge';
+import AsyncState from '../../components/ui/AsyncState';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import EmptyState from '../../components/ui/EmptyState';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import Rating from '../../components/ui/Rating';
 import StarInput from '../../components/ui/StarInput';
-import Skeleton from '../../components/ui/Skeleton';
-import EmptyState from '../../components/ui/EmptyState';
-import { getMyReviews, submitReview } from '../../services/accountApi';
-import { productById } from '../../data/mockProducts';
+import { shopApi } from '../../services/shopApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/format';
 
-/** Account › My reviews (Stitch "My Reviews"). Only verified buyers can review. */
+const TONE = { PENDING: 'outline', PUBLISHED: 'success', REJECTED: 'danger' };
+const LABEL = { PENDING: 'Waiting for approval', PUBLISHED: 'Published', REJECTED: 'Not published' };
+
+/** Account › My reviews: write a review for delivered items, and see the status of earlier ones. */
 export default function MyReviewsPage() {
   usePageTitle('My Reviews');
   const { toast } = useToast();
-  const { data, loading, reload } = useAsync(() => getMyReviews(), []);
-  const [writing, setWriting] = useState(null);
+  const query = useAsync(() => shopApi.myReviews(), []);
+  const [target, setTarget] = useState(null);
   const [form, setForm] = useState({ rating: 0, title: '', body: '' });
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const start = (item) => { setWriting(item); setForm({ rating: 0, title: '', body: '' }); setError(''); };
+  const open = (item) => { setTarget(item); setForm({ rating: 0, title: '', body: '' }); setErrors({}); };
   const submit = async (e) => {
     e.preventDefault();
+    if (!form.rating) { setErrors({ rating: 'Choose a star rating.' }); return; }
     setSaving(true);
-    setError('');
+    setErrors({});
     try {
-      await submitReview({ productId: writing.productId, orderId: writing.orderId, ...form });
-      toast('Thanks! Your review will appear once it has been checked.');
-      setWriting(null);
-      reload();
+      await shopApi.createReview({ orderItemId: target.orderItemId, ...form });
+      toast('Thank you. Your review will show once it is approved.');
+      setTarget(null);
+      query.reload();
     } catch (err) {
-      setError(err.message);
+      setErrors(err.fields ?? { body: err.message });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AccountPage title="My reviews" description="Help other shoppers by reviewing products you've received.">
-      {loading || !data ? (
-        <div className="space-y-md"><Skeleton className="h-24" /><Skeleton className="h-32" /></div>
-      ) : (
-        <>
-          <section>
-            <h2 className="font-title text-title-md text-on-surface mb-md">Awaiting your review ({data.awaiting.length})</h2>
-            {data.awaiting.length === 0 ? (
-              <p className="font-body text-body-sm text-logo-slate">You've reviewed everything you've received. Thank you!</p>
-            ) : (
-              <ul className="grid grid-cols-1 md:grid-cols-2 gap-md">
-                {data.awaiting.map((it, i) => (
-                  <li key={it.productId} className="stagger-item flex items-center gap-md bg-surface border border-border rounded-md p-lg" style={{ '--i': i }}>
-                    <img src={productById[it.productId]?.images[0]} alt="" className="w-16 h-16 rounded object-cover bg-muted shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-body text-body-medium text-on-surface truncate">{it.name}</p>
-                      <p className="font-label text-label text-logo-slate">Received {formatDate(it.receivedAt)} · Verified purchase</p>
-                    </div>
-                    <Button size="sm" onClick={() => start(it)}>Review</Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section>
-            <h2 className="font-title text-title-md text-on-surface mb-md">Your reviews ({data.published.length})</h2>
-            {data.published.length === 0 ? (
-              <EmptyState icon="rate_review" title="No reviews yet" />
-            ) : (
-              <ul className="space-y-md">
-                {data.published.map((r) => {
-                  const p = productById[r.productId];
-                  return (
-                    <li key={r.id} className="bg-surface border border-border rounded-md p-lg sm:p-xl flex gap-md">
-                      <img src={p?.images[0]} alt="" className="w-16 h-16 rounded object-cover bg-muted shrink-0" />
+    <AccountPage title="My Reviews" description="You can review products after they are delivered or collected.">
+      <AsyncState query={query}>
+        {(data) => (
+          <>
+            <section>
+              <h2 className="font-title text-title-md text-on-surface mb-md">Waiting for your review</h2>
+              {data.awaitingReview.length === 0 ? (
+                <EmptyState icon="rate_review" title="Nothing to review right now">Items you have received will appear here so you can rate them.</EmptyState>
+              ) : (
+                <ul className="divide-y divide-border bg-surface border border-border rounded-md">
+                  {data.awaitingReview.map((it) => (
+                    <li key={it.orderItemId} className="flex items-center gap-md px-lg py-md">
+                      <img src={it.image} alt="" className="w-14 h-14 rounded object-cover bg-muted shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center justify-between gap-sm">
-                          <Link to={`/product/${r.productId}`} className="font-body text-body-medium text-on-surface hover:text-primary">{p?.name}</Link>
-                          <StatusBadge status={r.status} size="sm" />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-sm mt-xs font-label text-label text-logo-slate">
-                          <Rating value={r.rating} showStars /> <span>· {formatDate(r.publishedAt)}</span>{r.helpful > 0 && <span>· {r.helpful} found this helpful</span>}
-                        </div>
-                        {r.title && <p className="font-body text-body-medium text-on-surface mt-sm">{r.title}</p>}
-                        <p className="font-body text-body-sm text-logo-slate mt-xs">{r.body}</p>
+                        <p className="font-body text-body-medium text-on-surface truncate"><Link to={`/product/${it.productId}`} className="hover:text-primary">{it.name}</Link></p>
+                        <p className="font-label text-label text-logo-slate">Order {it.orderNumber}</p>
                       </div>
+                      <Button size="sm" onClick={() => open(it)}>Write a review</Button>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
-
-      <Modal open={Boolean(writing)} onClose={() => setWriting(null)} title={writing ? `Review ${writing.name}` : 'Write a review'}>
-        <form onSubmit={submit} noValidate className="space-y-lg">
-          <StarInput value={form.rating} onChange={(rating) => setForm((f) => ({ ...f, rating }))} />
-          <Field label="Headline (optional)" maxLength={80} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
-          <Field as="textarea" rows={5} label="Your review" hint={`${form.body.trim().length}/20 characters minimum`} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
-          {error && <p role="alert" className="font-body text-body-sm text-error">{error}</p>}
-          <div className="flex justify-end gap-sm">
-            <Button variant="ghost" onClick={() => setWriting(null)}>Cancel</Button>
-            <Button type="submit" loading={saving}>Submit review</Button>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section>
+              <h2 className="font-title text-title-md text-on-surface mb-md">Your reviews</h2>
+              {data.items.length === 0 ? (
+                <p className="font-body text-body-sm text-logo-slate">You have not written a review yet.</p>
+              ) : (
+                <ul className="space-y-md">
+                  {data.items.map((r) => (
+                    <li key={r.id} className="bg-surface border border-border rounded-md p-lg">
+                      <div className="flex flex-wrap items-center justify-between gap-sm mb-xs">
+                        <p className="font-title text-body-medium text-on-surface">{r.productName}</p>
+                        <Badge tone={TONE[r.status]} size="sm">{LABEL[r.status]}</Badge>
+                      </div>
+                      <Rating value={r.rating} showStars className="mb-xs" />
+                      <p className="font-title text-body-medium">{r.title}</p>
+                      <p className="font-body text-body-sm text-on-surface">{r.body}</p>
+                      {r.moderationNote && <p className="mt-xs font-label text-label text-error">Reason: {r.moderationNote}</p>}
+                      <p className="mt-xs font-label text-label text-logo-slate">{formatDate(r.createdAt)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </AsyncState>
+      <Modal open={Boolean(target)} onClose={() => setTarget(null)} title={target ? `Review ${target.name}` : 'Review'} size="sm" padded={false}>
+        <form onSubmit={submit} noValidate className="p-xl space-y-lg">
+          <div>
+            <StarInput value={form.rating} onChange={(rating) => setForm((f) => ({ ...f, rating }))} />
+            {errors.rating && <p role="alert" className="font-label text-label text-error mt-xs">{errors.rating}</p>}
           </div>
+          <Field label="Title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} error={errors.title} hint="2 to 120 characters." required />
+          <Field as="textarea" rows={5} label="Your review" value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} error={errors.body} hint="At least 10 characters." required />
+          <div className="flex justify-end gap-sm"><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button type="submit" loading={saving}>Submit review</Button></div>
         </form>
       </Modal>
     </AccountPage>

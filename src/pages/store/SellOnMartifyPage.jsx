@@ -1,8 +1,9 @@
 import usePageTitle from '../../hooks/usePageTitle';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
-import { adminCategories } from '../../data/mockAdmin';
-import { PAYOUT_RULES, WAREHOUSE_FEES } from '../../data/mockVendorPortal';
+import { categories } from '../../data/mockCategories';
+import { settings } from '../../data/mockSettings';
+import { COMMISSION_RATES, PAYOUT_RULES, WAREHOUSE_FEES } from '../../data/mockVendorPortal';
 import { formatRand } from '../../utils/format';
 
 const STEPS = [
@@ -12,10 +13,23 @@ const STEPS = [
   ['payments', 'Get paid weekly', `Sales clear ${PAYOUT_RULES.clearanceDays} days after delivery and are paid weekly to your verified bank account (minimum ${formatRand(PAYOUT_RULES.minimum)}).`],
 ];
 
-/** Sell on Martify (Stitch "Shop With Us / Sell on Martify"), with the recommended commission and fee defaults. */
+/**
+ * Commission by top-level category, from the live category list and public settings
+ * (filled at start-up by services/bootstrap.js). This page used to read the admin mock
+ * data, whose module crashed when it was first loaded with an empty catalogue cache
+ * (for example opening this page straight after signing out), showing "Something went wrong".
+ */
+function commissionRows() {
+  const fallback = (Number(settings.defaultCommission) || 0) / 100;
+  return categories
+    .map((c) => ({ id: c.id, name: c.name, rate: c.commissionRate ?? COMMISSION_RATES[c.id] ?? fallback }))
+    .sort((a, b) => a.rate - b.rate || a.name.localeCompare(b.name));
+}
+
+/** Sell on Martify (Stitch "Shop With Us / Sell on Martify"), with commission and fees from the settings table. */
 export default function SellOnMartifyPage() {
   usePageTitle('Sell on Martify');
-  const rates = [...adminCategories].sort((a, b) => a.rate - b.rate || a.name.localeCompare(b.name));
+  const rates = commissionRows();
   return (
     <main className="flex-1">
       <section className="bg-primary text-on-primary">

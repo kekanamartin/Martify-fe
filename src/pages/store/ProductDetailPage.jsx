@@ -16,10 +16,11 @@ import ProductGrid from '../../components/ecommerce/ProductGrid';
 import { getProduct } from '../../services/apiStubs';
 import { deliveryFee } from '../../services/pricing';
 import { settings } from '../../data/mockSettings';
-import { retailPoints } from '../../data/mockRetailPoints';
+import { variantIdFor } from '../../utils/variants';
+import ProductReviews from '../../components/ecommerce/ProductReviews';
 import { useCart } from '../../context/CartContext';
 import { useSaved } from '../../context/SavedContext';
-import { cx, discountPercent, formatDate, formatRand } from '../../utils/format';
+import { cx, discountPercent, formatDate, formatDateTime, formatRand } from '../../utils/format';
 
 /** Working days from today, skipping weekends. */
 function addWorkingDays(days) {
@@ -80,7 +81,7 @@ export default function ProductDetailPage() {
   const lineTotal = product ? product.price * qty : 0;
   const homeFee = product ? deliveryFee(product.weightKg * qty, 'home', lineTotal) : 0;
   const rpFee = product && rpAllowed ? deliveryFee(product.weightKg * qty, 'retail-point', lineTotal) : null;
-  const activeMethod = rpAllowed ? method : 'home';
+  const activeMethod = rpAllowed ? method : 'HOME_DELIVERY';
   const lowStock = product && product.stock > 0 && product.stock <= 10;
 
   return (
@@ -120,15 +121,19 @@ export default function ProductDetailPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-md mb-sm">
                   <Link to={`/vendors/${product.vendor.id}`} className="font-navigation text-navigation text-primary hover:underline decoration-dotted">{product.vendor.name}</Link>
-                  {off > 0 && <Badge tone="promo" className="hidden md:inline-flex tabular-nums">Save {off}%{product.collections.includes('deal') && " · Today's Deal"}</Badge>}
+                  {off > 0 && <Badge tone="promo" className="hidden md:inline-flex tabular-nums">Save {off}%{product.promotion && ` · ${product.promotion.title}`}</Badge>}
                 </div>
                 <h1 className="font-display text-hero-display-mobile sm:text-section-display text-on-surface mb-sm">{product.name}</h1>
                 <div className="flex flex-wrap items-center gap-sm font-body text-body-sm text-logo-slate">
-                  <Rating value={product.rating} showStars />
-                  <button type="button" onClick={() => { setTab('reviews'); document.getElementById('details')?.scrollIntoView({ behavior: 'smooth' }); }} className="underline decoration-dotted hover:text-primary tabular-nums">
-                    {product.reviewCount} verified reviews
-                  </button>
-                  <span aria-hidden="true">·</span>
+                  {product.reviewCount > 0 && (
+                    <>
+                      <Rating value={product.rating} showStars />
+                      <button type="button" onClick={() => { setTab('reviews'); document.getElementById('details')?.scrollIntoView({ behavior: 'smooth' }); }} className="underline decoration-dotted hover:text-primary tabular-nums">
+                        {product.reviewCount} {product.reviewCount === 1 ? 'review' : 'reviews'}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   {product.stock === 0 ? <span className="text-error">Out of stock</span> : lowStock ? <span className="text-tertiary">Only {product.stock} left</span> : <span className="text-primary">In stock</span>}
                 </div>
               </div>
@@ -136,6 +141,9 @@ export default function ProductDetailPage() {
               {/* Pricing */}
               <div className="flex flex-wrap items-baseline gap-md pb-lg border-b border-border">
                 <span className="font-title text-section-display text-on-surface tabular-nums">{formatRand(product.price)}</span>
+                {product.promotion && (
+                  <span className="w-full font-label text-label text-tertiary">{product.promotion.title}{product.promotion.remaining != null ? ` · ${product.promotion.remaining} left at this price` : ''} · ends {formatDateTime(product.promotion.endsAt)}</span>
+                )}
                 {product.compareAt && (
                   <>
                     <span className="font-body text-body text-logo-slate line-through tabular-nums">{formatRand(product.compareAt)}</span>
@@ -154,14 +162,14 @@ export default function ProductDetailPage() {
                 <legend className="font-navigation text-navigation text-on-surface mb-sm">Delivery or collection</legend>
                 {[
                   {
-                    value: 'retail-point',
-                    title: rpAllowed ? `Collect at a Retail Point — ${rpFee === 0 ? 'Free' : formatRand(rpFee)}` : 'Retail Point collection unavailable',
-                    text: rpAllowed ? `${retailPoints[0].readyIn} at ${retailPoints[0].name} and ${retailPoints.length - 1} other Gauteng locations` : `Over ${settings.retailPointMaxWeightKg} kg: home delivery only`,
+                    value: 'RETAIL_POINT',
+                    title: rpAllowed ? `Collect at a Retail Point — from ${rpFee === 0 ? 'Free' : formatRand(rpFee)}` : 'Retail Point collection unavailable',
+                    text: rpAllowed ? 'Collect from a Martify Retail Point near you. Choose which one at checkout.' : `Over ${settings.retailPointMaxWeightKg} kg: home delivery only`,
                     disabled: !rpAllowed,
                   },
                   {
-                    value: 'home',
-                    title: `Home delivery — ${homeFee === 0 ? 'Free' : formatRand(homeFee)}`,
+                    value: 'HOME_DELIVERY',
+                    title: `Home delivery — from ${homeFee === 0 ? 'Free' : formatRand(homeFee)}`,
                     text: `Free over ${formatRand(settings.freeDeliveryThreshold)} · Estimated ${formatDate(addWorkingDays(2), { day: 'numeric', month: 'short' })} – ${formatDate(addWorkingDays(4), { day: 'numeric', month: 'short' })}`,
                   },
                 ].map((o) => (
@@ -178,7 +186,7 @@ export default function ProductDetailPage() {
               {/* Quantity + Primary CTA */}
               <div className="flex flex-wrap items-center gap-md">
                 <QuantityStepper value={qty} max={Math.max(1, product.stock)} onChange={setQty} />
-                <Button icon="shopping_bag" className="flex-1 min-w-[200px]" disabled={product.stock === 0} onClick={() => addItem(product.id, { variant: chosen, qty })}>
+                <Button icon="shopping_bag" className="flex-1 min-w-[200px]" disabled={product.stock === 0} onClick={() => addItem(product.id, { variantId: variantIdFor(product, chosen), qty, name: product.name })}>
                   {product.stock === 0 ? 'Out of stock' : `Add to cart — ${formatRand(lineTotal)}`}
                 </Button>
               </div>
@@ -211,7 +219,7 @@ export default function ProductDetailPage() {
               tabs={[
                 { value: 'overview', label: 'Overview' },
                 { value: 'specs', label: 'Technical specifications' },
-                { value: 'reviews', label: `Reviews (${product.reviewCount})` },
+                { value: 'reviews', label: product.reviewCount > 0 ? `Reviews (${product.reviewCount})` : 'Reviews' },
                 { value: 'delivery', label: 'Delivery & returns' },
               ]}
               className="mb-xl"
@@ -237,31 +245,7 @@ export default function ProductDetailPage() {
                   ))}
                 </dl>
               )}
-              {tab === 'reviews' && (
-                <div className="space-y-lg">
-                  <div className="flex items-center gap-lg">
-                    <span className="font-display text-hero-display text-on-surface">{product.rating.toFixed(1)}</span>
-                    <div>
-                      <Rating value={product.rating} showStars />
-                      <p className="font-body text-body-sm text-logo-slate">Based on {product.reviewCount} reviews from verified buyers</p>
-                    </div>
-                  </div>
-                  {[
-                    { name: 'Thandi M.', when: '2 weeks ago', rating: 5, text: 'Exactly as described and collected from my Retail Point the next day. Really happy.' },
-                    { name: 'Pieter v. W.', when: '1 month ago', rating: 4, text: 'Great quality. Delivery took one day longer than estimated but the vendor kept me updated.' },
-                  ].map((r) => (
-                    <article key={r.name} className="border-t border-border pt-lg">
-                      <div className="flex items-center justify-between gap-md mb-xs">
-                        <p className="font-title text-body-medium text-on-surface">{r.name} <Badge tone="info" size="sm" className="ml-sm">Verified buyer</Badge></p>
-                        <span className="font-label text-label text-logo-slate">{r.when}</span>
-                      </div>
-                      <Rating value={r.rating} showStars className="mb-sm" />
-                      <p className="font-body text-body-sm text-on-surface">{r.text}</p>
-                    </article>
-                  ))}
-                  <p className="font-label text-label text-logo-slate">Only customers who bought this product can review it.</p>
-                </div>
-              )}
+              {tab === 'reviews' && <ProductReviews productId={product.id} />}
               {tab === 'delivery' && (
                 <div className="space-y-md font-body text-body text-logo-slate">
                   <p>Collect free or at a lower fee from a Martify Retail Point (parcels up to {settings.retailPointMaxWeightKg} kg), or choose home delivery. Delivery is free on orders over {formatRand(settings.freeDeliveryThreshold)}.</p>
@@ -285,7 +269,7 @@ export default function ProductDetailPage() {
               <p className="font-label text-label text-logo-slate truncate">{product.name}</p>
               <p className="font-title text-title-md text-on-surface tabular-nums">{formatRand(lineTotal)}</p>
             </div>
-            <Button icon="shopping_bag" className="shrink-0 whitespace-nowrap" disabled={product.stock === 0} onClick={() => addItem(product.id, { variant: chosen, qty })}>Add to cart</Button>
+            <Button icon="shopping_bag" className="shrink-0 whitespace-nowrap" disabled={product.stock === 0} onClick={() => addItem(product.id, { variantId: variantIdFor(product, chosen), qty, name: product.name })}>Add to cart</Button>
           </div>
           <div className="h-20 md:hidden" aria-hidden="true" />
         </>

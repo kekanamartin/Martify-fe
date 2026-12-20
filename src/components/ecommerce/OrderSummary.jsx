@@ -1,42 +1,37 @@
 import PropTypes from 'prop-types';
-import { formatRand } from '../../utils/format';
+import { formatRand, plural, formatDeduction } from '../../utils/format';
 
-/** Totals block used by the cart page and checkout ("Order Summary" in Stitch). */
-export default function OrderSummary({ totals, children, methodLabel }) {
+/** Totals block used by the cart page and checkout. Every figure comes from the server. */
+export default function OrderSummary({ totals, children }) {
   const row = 'flex items-center justify-between gap-md';
+  const home = totals.deliveryMethod !== 'RETAIL_POINT';
   return (
     <div className="space-y-sm font-body text-body-sm text-on-surface">
       <div className={row}>
-        <span>Subtotal ({totals.itemCount} {totals.itemCount === 1 ? 'item' : 'items'})</span>
+        <span>Subtotal ({plural(totals.itemCount ?? 0, 'item')})</span>
         <span className="tabular-nums">{formatRand(totals.subtotal)}</span>
       </div>
-      {totals.savings > 0 && (
+      {totals.promoSavings > 0 && (
         <div className={`${row} text-tertiary`}>
-          <span>Deal savings (included)</span>
-          <span className="tabular-nums">-{formatRand(totals.savings)}</span>
+          <span>Deal savings (already included)</span>
+          <span className="tabular-nums">{formatDeduction(totals.promoSavings)}</span>
         </div>
       )}
       {totals.discount > 0 && (
         <div className={`${row} text-success`}>
-          <span>Coupon discount</span>
-          <span className="tabular-nums">-{formatRand(totals.discount)}</span>
+          <span>Coupon discount{totals.coupon?.code ? ` (${totals.coupon.code})` : ''}</span>
+          <span className="tabular-nums">{formatDeduction(totals.discount)}</span>
         </div>
       )}
       <div className={row}>
-        <span>{methodLabel ?? (totals.method === 'home' ? 'Home delivery' : 'Retail Point collection')}</span>
-        <span className="tabular-nums">{totals.delivery === 0 ? 'Free' : formatRand(totals.delivery)}</span>
+        <span>{home ? 'Home delivery' : 'Retail Point collection'}</span>
+        <span className="tabular-nums">{totals.deliveryFee === 0 ? 'Free' : formatRand(totals.deliveryFee)}</span>
       </div>
-      {totals.wallet > 0 && (
-        <div className={`${row} text-success`}>
-          <span>Martify Wallet credit</span>
-          <span className="tabular-nums">-{formatRand(totals.wallet)}</span>
-        </div>
-      )}
       <div className={`${row} pt-md mt-sm border-t border-border`}>
         <span className="font-title text-title-md">Total</span>
         <span className="font-title text-title-md tabular-nums">{formatRand(totals.total)}</span>
       </div>
-      {totals.vat > 0 && <p className="font-label text-label text-logo-slate text-right">Includes VAT of {formatRand(totals.vat)} (VAT-registered vendors)</p>}
+      {totals.vatIncluded > 0 && <p className="font-label text-label text-logo-slate text-right">Includes VAT of {formatRand(totals.vatIncluded)} (VAT-registered vendors only)</p>}
       {children}
     </div>
   );
@@ -44,9 +39,8 @@ export default function OrderSummary({ totals, children, methodLabel }) {
 
 OrderSummary.propTypes = {
   totals: PropTypes.shape({
-    itemCount: PropTypes.number, subtotal: PropTypes.number, savings: PropTypes.number, discount: PropTypes.number,
-    delivery: PropTypes.number, wallet: PropTypes.number, total: PropTypes.number, vat: PropTypes.number, method: PropTypes.string,
+    itemCount: PropTypes.number, subtotal: PropTypes.number, promoSavings: PropTypes.number, discount: PropTypes.number, coupon: PropTypes.object,
+    deliveryFee: PropTypes.number, total: PropTypes.number, vatIncluded: PropTypes.number, deliveryMethod: PropTypes.string,
   }).isRequired,
   children: PropTypes.node,
-  methodLabel: PropTypes.string,
 };
