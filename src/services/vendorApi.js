@@ -79,12 +79,41 @@ export function parseDimensions(text) {
 }
 
 /**
+ * Sends files straight to the file store using the signed addresses the API gave (direct upload). Vercel does not accept
+ * request bodies above about 4.5 MB, so photos and documents never travel through the API on a hosted site.
+ */
+async function putToStorage(items, files) {
+  await Promise.all(
+    items.map(async (item, i) => {
+      let res;
+      try {
+        res = await fetch(item.target.url, { method: item.target.method ?? 'PUT', headers: item.target.headers, body: files[i] });
+      } catch {
+        throw Object.assign(new Error(`We could not send "${files[i].name}". Check your connection and try again.`), { status: 0 });
+      }
+      if (!res.ok) throw Object.assign(new Error(`"${files[i].name}" could not be uploaded (${res.status}). Please try again.`), { status: res.status });
+    }),
+  );
+}
+
+/** Asks the API for upload addresses. { direct: false } means the API takes the files itself (the local development setup). */
+const presignFiles = (path, files) => http.post(path, { files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) });
+
+/**
  * Uploads product photos (JPG, PNG or WebP up to 5 MB). Returns their public URLs.
- * POST /vendor/uploads/images (multipart)
+ * Hosted site: POST /vendor/uploads/images/presign, PUT each file to its address, POST /vendor/uploads/images/finalize.
+ * Local development: POST /vendor/uploads/images (multipart), as before.
  */
 export async function uploadProductImages(files) {
+  const list = [...files];
+  const pre = await presignFiles('/vendor/uploads/images/presign', list);
+  if (pre.direct) {
+    await putToStorage(pre.items, list);
+    const done = await http.post('/vendor/uploads/images/finalize', { uploads: pre.items.map((it, i) => ({ uploadId: it.uploadId, name: list[i].name })) });
+    return done.items.map((i) => i.url);
+  }
   const form = new FormData();
-  [...files].forEach((f) => form.append('files', f));
+  list.forEach((f) => form.append('files', f));
   return (await http.upload('/vendor/uploads/images', form)).items.map((i) => i.url);
 }
 
@@ -410,10 +439,19 @@ export function saveVendorBank(bank) {
   return http.put('/vendor/bank', { accountType: 'Business cheque', ...bank });
 }
 
-/** POST /vendor/documents (multipart: type + file) */
-export function uploadVendorDocument(kind, _label, file) {
+/**
+ * Uploads one vendor document (PDF, JPG or PNG up to 10 MB).
+ * Hosted site: presign, PUT to the file store, then POST /vendor/documents { type, uploadId, name }.
+ * Local development: POST /vendor/documents (multipart: type + file).
+ */
+export async function uploadVendorDocument(kind, _label, file) {
   if (!file) return fail('Choose a file.', 422, 0);
   if (file.size > 10 * 1024 * 1024) return fail('Files must be 10 MB or smaller.', 422, 0);
+  const pre = await presignFiles('/vendor/uploads/documents/presign', [file]);
+  if (pre.direct) {
+    await putToStorage(pre.items, [file]);
+    return http.post('/vendor/documents', { type: kind, uploadId: pre.items[0].uploadId, name: file.name });
+  }
   const form = new FormData();
   form.append('type', kind);
   form.append('file', file);
@@ -423,11 +461,21 @@ export function uploadVendorDocument(kind, _label, file) {
 /**
  * Submits the vendor application with its documents. Creates the seller account
  * (unless already signed in), the vendor in Pending state and the encrypted bank details.
- * POST /vendor-applications (multipart: "data" JSON + one file per document type)
+ * Hosted site: documents go straight to the file store, then POST /vendor-applications as JSON { data, uploads }.
+ * Local development: POST /vendor-applications (multipart: "data" JSON + one file per document type).
  */
-export function submitVendorApplication(app, files = {}) {
+export async function submitVendorApplication(app, files = {}) {
+  const entries = Object.entries(files).filter(([, file]) => file instanceof File);
+  if (entries.length) {
+    const pre = await presignFiles('/vendor-applications/uploads/presign', entries.map(([, f]) => f));
+    if (pre.direct) {
+      await putToStorage(pre.items, entries.map(([, f]) => f));
+      const uploads = Object.fromEntries(entries.map(([type, f], i) => [type, { uploadId: pre.items[i].uploadId, name: f.name }]));
+      return http.post('/vendor-applications', { data: app, uploads });
+    }
+  }
   const form = new FormData();
   form.append('data', JSON.stringify(app));
-  for (const [type, file] of Object.entries(files)) if (file instanceof File) form.append(type, file);
+  for (const [type, file] of entries) form.append(type, file);
   return http.upload('/vendor-applications', form);
 }

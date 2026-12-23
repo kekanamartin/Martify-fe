@@ -38,3 +38,6 @@ dist-ssr
 *.p12
 *.pfx
 credentials.json
+
+# Vercel command-line link (project ids, local settings)
+.vercel
