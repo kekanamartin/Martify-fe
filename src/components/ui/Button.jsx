@@ -7,12 +7,16 @@ import { cx } from '../../utils/format';
 
 /** Class recipes copied from the Stitch "Button" component sheet. */
 const VARIANTS = {
-  primary: 'bg-primary text-on-primary hover:bg-secondary',
+  primary: 'bg-primary text-on-primary hover:bg-secondary shadow-soft',
   secondary: 'bg-surface text-secondary border border-secondary hover:bg-muted',
   inverse: 'bg-surface text-primary hover:bg-muted',
   ghost: 'bg-transparent text-on-surface hover:bg-muted',
   danger: 'bg-error text-on-error hover:bg-secondary',
   promo: 'bg-tertiary text-on-tertiary hover:bg-secondary',
+  // Warm yellow button for deals and banners (dark text: 11:1 contrast).
+  warm: 'bg-deal text-deal-ink hover:bg-acc-yellow',
+  // Outline button for use on coloured banners.
+  'ghost-light': 'bg-on-primary/10 text-on-primary border border-on-primary/60 hover:bg-on-primary/20',
   link: 'bg-transparent text-primary underline decoration-dotted underline-offset-4 hover:text-secondary !px-0 !py-0',
 };
 

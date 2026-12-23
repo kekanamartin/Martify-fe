@@ -33,20 +33,12 @@ export default function StoreHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/90 border-b border-border">
+    <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/90">
       <div className="max-w-7xl mx-auto px-lg sm:px-xl">
         <div className="flex items-center justify-between gap-md lg:gap-xl py-md lg:py-lg">
           <div className="flex items-center gap-xs lg:gap-xl shrink-0">
             <IconButton icon="menu" label="Open menu" className="lg:hidden -ml-sm" onClick={openMenu} />
             <Logo />
-            <button
-              type="button"
-              onClick={openMenu}
-              className="hidden lg:inline-flex items-center gap-xs rounded-full px-md py-sm font-navigation text-navigation text-on-surface transition-colors duration-state-change hover:bg-muted"
-            >
-              <Icon name="menu" className="text-title-md" />
-              <span>Categories</span>
-            </button>
           </div>
 
           <SearchBar className="hidden md:block flex-1 max-w-2xl" />
@@ -82,31 +74,45 @@ export default function StoreHeader() {
 
         {/* Phone search row */}
         <SearchBar className="md:hidden pb-md" />
+      </div>
 
-        {/* Promo navigation rail (scrolls sideways on small screens) */}
-        <nav aria-label="Marketplace navigation" className="hidden sm:flex items-center justify-between gap-lg py-sm border-t border-border overflow-x-auto scrollbar-none">
-          <div className="flex items-center gap-xl shrink-0">
+      {/* Coloured navigation bar (scrolls sideways on small screens) */}
+      <nav aria-label="Marketplace navigation" className="hidden sm:block bg-primary text-on-primary shadow-soft">
+        <div className="max-w-7xl mx-auto px-lg sm:px-xl flex items-center justify-between gap-lg overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-lg lg:gap-xl shrink-0">
+            <button
+              type="button"
+              onClick={openMenu}
+              className="inline-flex items-center gap-sm self-stretch bg-tertiary text-on-tertiary px-lg py-md font-navigation text-navigation rounded-t-md hover:bg-secondary transition-colors duration-state-change -mb-px"
+            >
+              <Icon name="menu" className="text-title-md" />
+              <span>All categories</span>
+            </button>
             {PROMO_LINKS.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 className={({ isActive }) =>
                   cx(
-                    'inline-flex items-center gap-xs font-navigation text-navigation whitespace-nowrap transition-colors duration-state-change',
-                    l.promo ? 'text-tertiary hover:text-secondary' : isActive ? 'text-primary' : 'text-on-surface hover:text-primary',
+                    'inline-flex items-center gap-xs font-navigation text-navigation whitespace-nowrap py-md border-b-2 transition-colors duration-state-change',
+                    l.promo
+                      ? 'my-xs py-xs px-md rounded-full bg-deal text-deal-ink border-transparent hover:bg-acc-yellow'
+                      : isActive ? 'border-deal text-on-primary' : 'border-transparent text-on-primary/90 hover:text-on-primary hover:border-on-primary/50',
                   )
                 }
               >
-                {l.promo && <span className="inline-block w-2 h-2 rounded-full bg-tertiary animate-pulse-dot" aria-hidden="true" />}
+                {l.promo && <Icon name="schedule" className="text-body" />}
                 <span>{l.label}</span>
               </NavLink>
             ))}
           </div>
-          <Link to="/sell-on-martify" className="font-navigation text-navigation text-primary hover:underline decoration-dotted shrink-0 whitespace-nowrap">
+          <Link to="/sell-on-martify" className="font-navigation text-navigation text-on-primary hover:underline decoration-dotted underline-offset-4 shrink-0 whitespace-nowrap border-l border-on-primary/30 pl-lg">
             Sell on Martify
           </Link>
-        </nav>
-      </div>
+        </div>
+      </nav>
+      {/* Phones have the bottom navigation; a thin colour line closes the header instead. */}
+      <div aria-hidden="true" className="sm:hidden h-1 bg-grad-brand" />
 
       {menuLoaded && (
         <Suspense fallback={null}>

@@ -71,7 +71,7 @@ export default function SearchBar({ className, autoFocus = false, onNavigate }) 
 
   return (
     <div ref={wrapRef} className={cx('relative w-full', className)}>
-      <form role="search" onSubmit={submit} className={cx('flex items-center w-full rounded-full bg-surface border pl-lg pr-xs py-xs transition-colors duration-state-change ease-state-change', open ? 'border-primary' : 'border-border focus-within:border-primary')}>
+      <form role="search" onSubmit={submit} className={cx('flex items-center w-full rounded-full bg-surface shadow-soft border pl-lg pr-xs py-xs transition-colors duration-state-change ease-state-change', open ? 'border-primary' : 'border-border focus-within:border-primary')}>
         <input
           type="search"
           value={value}

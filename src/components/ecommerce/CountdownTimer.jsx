@@ -5,7 +5,7 @@ import { cx } from '../../utils/format';
 /** HH : MM : SS countdown for One Day Only deals. */
 export default function CountdownTimer({ endsAt, tone = 'light', className }) {
   const { hours, minutes, seconds, done } = useCountdown(endsAt);
-  const box = cx('inline-flex flex-col items-center justify-center min-w-[52px] rounded-md px-sm py-xs tabular-nums', tone === 'dark' ? 'bg-on-primary/15 text-on-primary' : 'bg-surface text-on-surface border border-border');
+  const box = cx('inline-flex flex-col items-center justify-center min-w-[52px] rounded-md px-sm py-xs tabular-nums', tone === 'dark' ? 'bg-on-primary/15 text-on-primary' : tone === 'deal' ? 'bg-secondary text-on-secondary shadow-soft' : 'bg-surface text-on-surface border border-border');
   if (done) return <p className="font-navigation text-navigation">This deal has ended.</p>;
   return (
     <div className={cx('inline-flex items-center gap-xs', className)} role="timer" aria-label={`Ends in ${hours} hours ${minutes} minutes`}>
@@ -22,4 +22,4 @@ export default function CountdownTimer({ endsAt, tone = 'light', className }) {
   );
 }
 
-CountdownTimer.propTypes = { endsAt: PropTypes.string.isRequired, tone: PropTypes.oneOf(['light', 'dark']), className: PropTypes.string };
+CountdownTimer.propTypes = { endsAt: PropTypes.string.isRequired, tone: PropTypes.oneOf(['light', 'dark', 'deal']), className: PropTypes.string };

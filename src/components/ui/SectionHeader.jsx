@@ -6,11 +6,12 @@ export default function SectionHeader({ title, linkTo, linkLabel, children, as: 
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-md mb-xl sm:mb-2xl">
       <div className="flex flex-wrap items-center gap-md">
+        <span aria-hidden="true" className="inline-block w-1.5 h-8 rounded-full bg-grad-brand shrink-0" />
         <Tag className="font-display text-hero-display-mobile sm:text-section-display text-on-surface">{title}</Tag>
         {children}
       </div>
       {linkTo && (
-        <Link to={linkTo} className="font-body text-body-medium text-primary underline decoration-dotted underline-offset-4 hover:text-secondary">
+        <Link to={linkTo} className="inline-flex items-center gap-xs rounded-full bg-muted px-lg py-xs font-navigation text-navigation text-primary hover:bg-primary hover:text-on-primary transition-colors duration-state-change">
           {linkLabel}
         </Link>
       )}

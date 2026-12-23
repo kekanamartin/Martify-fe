@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import StoreHeader from './StoreHeader';
+import TopStrip from './TopStrip';
 import StoreFooter from './StoreFooter';
 import MobileBottomNav from './MobileBottomNav';
 import PageLoader from './PageLoader';
@@ -29,9 +30,10 @@ export default function StoreLayout({ account = false }) {
   }, [drawerOpen]);
 
   const content = (
-    <div className="min-h-screen flex flex-col bg-surface pb-safe-bottom-nav">
+    <div className="min-h-screen flex flex-col bg-page pb-safe-bottom-nav">
       <ScrollToTop />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-sm focus:left-sm focus:z-[80] bg-surface text-primary px-lg py-sm rounded-xl">Skip to content</a>
+      <TopStrip />
       <StoreHeader />
       <div id="main" className="flex-1 flex flex-col">
         <Suspense fallback={<PageLoader />}>

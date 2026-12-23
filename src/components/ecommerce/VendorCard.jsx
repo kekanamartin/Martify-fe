@@ -9,7 +9,7 @@ export default function VendorCard({ vendor, index = 0 }) {
     <Link to={`/vendors/${vendor.id}`} className="group stagger-item flex flex-col rounded-md border border-border bg-surface overflow-hidden hover:border-primary transition-colors duration-state-change" style={{ '--i': index }}>
       <div className="h-32 bg-muted overflow-hidden"><img src={vendor.cover} alt="" loading="lazy" className="img-zoom w-full h-full object-cover" /></div>
       <div className="p-lg flex-1 flex flex-col">
-        <span className="-mt-[44px] mb-sm w-14 h-14 rounded-full border-4 border-surface bg-secondary text-on-secondary inline-flex items-center justify-center font-title text-body-medium" aria-hidden="true">{initials}</span>
+        <span className="relative z-10 -mt-[44px] mb-sm w-14 h-14 rounded-full border-4 border-white shadow-soft bg-secondary text-on-secondary inline-flex items-center justify-center font-title text-body-medium" aria-hidden="true">{initials}</span>
         <p className="font-title text-title-md text-on-surface group-hover:text-primary">{vendor.name}</p>
         <p className="font-label text-label text-logo-slate mb-sm">{vendor.city}, {vendor.province}</p>
         <p className="font-body text-body-sm text-logo-slate line-clamp-2 flex-1">{vendor.tagline}</p>

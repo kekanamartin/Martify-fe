@@ -7,9 +7,20 @@ const TONES = {
   primary: 'bg-primary text-on-primary',
   info: 'bg-muted text-primary',
   outline: 'bg-surface text-secondary border border-border',
-  success: 'bg-[#E7F5EE] text-success',
-  danger: 'bg-[#FDECEC] text-error',
+  success: 'bg-success-soft text-success',
+  danger: 'bg-danger-soft text-error',
   inverse: 'bg-surface text-primary',
+  // Accent tones (colourful theme): deep fill with white text, or soft tint with dark text.
+  new: 'bg-acc-teal-deep text-on-primary',
+  best: 'bg-acc-purple-deep text-on-primary',
+  deal: 'bg-deal text-deal-ink',
+  warning: 'bg-warning-soft text-warning',
+  orange: 'bg-acc-orange-soft text-acc-orange-deep',
+  pink: 'bg-acc-pink-soft text-acc-pink-deep',
+  purple: 'bg-acc-purple-soft text-acc-purple-deep',
+  teal: 'bg-acc-teal-soft text-acc-teal-deep',
+  sky: 'bg-acc-sky-soft text-acc-sky-deep',
+  green: 'bg-acc-green-soft text-acc-green-deep',
 };
 
 /**

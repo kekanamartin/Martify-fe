@@ -32,8 +32,23 @@ const COLUMNS = [
 export default function StoreFooter() {
   const [openCol, setOpenCol] = useState(null);
   return (
-    <footer className="w-full bg-secondary text-on-secondary py-2xl lg:py-3xl">
-      <div className="max-w-7xl mx-auto px-lg sm:px-xl">
+    <footer className="w-full bg-secondary text-on-secondary">
+      {/* Promise bar: crimson slogan block + cobalt trust items (colours from the logo) */}
+      <div className="flex flex-col lg:flex-row">
+        <p className="flex items-center gap-md bg-tertiary text-on-tertiary px-xl lg:px-3xl py-lg font-display italic text-title-md sm:text-section-display lg:[clip-path:polygon(0_0,100%_0,calc(100%-32px)_100%,0_100%)] lg:pr-[72px] shrink-0">
+          <Icon name="shopping_cart" className="text-section-display not-italic" />
+          Shop Smart. Live More.
+        </p>
+        <ul className="flex-1 grid grid-cols-1 sm:grid-cols-3 bg-primary text-on-primary">
+          {[['verified_user', 'Secure Shopping'], ['local_shipping', 'Fast Delivery'], ['handshake', 'Trusted Marketplace']].map(([icon, text]) => (
+            <li key={text} className="flex items-center justify-center gap-md px-lg py-md font-title text-body-medium sm:border-l first:border-l-0 border-on-primary/25">
+              <Icon name={icon} className="text-section-display text-deal" />
+              {text}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="max-w-7xl mx-auto px-lg sm:px-xl py-2xl lg:py-3xl">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-2xl pb-2xl border-b border-on-secondary/20">
           <div className="lg:col-span-4 flex flex-col justify-between gap-lg">
             <div>
@@ -77,6 +92,7 @@ export default function StoreFooter() {
           <p>Prices in ZAR incl. VAT · Home delivery &amp; Retail Point collection</p>
         </div>
       </div>
+      <div aria-hidden="true" className="h-1 bg-grad-brand" />
     </footer>
   );
 }
