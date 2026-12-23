@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import usePageTitle from '../../hooks/usePageTitle';
 import useAsync from '../../hooks/useAsync';
 import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
 import Icon from '../../components/ui/Icon';
 import SectionHeader from '../../components/ui/SectionHeader';
 import Skeleton from '../../components/ui/Skeleton';
 import ProductGrid from '../../components/ecommerce/ProductGrid';
-import CountdownTimer from '../../components/ecommerce/CountdownTimer';
+import HeroMosaic from '../../components/home/HeroMosaic';
+import CategoryTiles from '../../components/home/CategoryTiles';
+import DealsBlock from '../../components/home/DealsBlock';
+import { ACCENT_CLASS, HERO_CARDS, HERO_MAIN, accentFor } from '../../data/homeTheme';
 import { getCategories, getProducts, getVendors, subscribeNewsletter } from '../../services/apiStubs';
 import { promotionProducts, shopApi } from '../../services/shopApi';
 import { featuredInterests } from '../../data/mockCategories';
@@ -23,9 +25,9 @@ function ProductShelf({ params, count = 4 }) {
 }
 
 /**
- * Home page (Stitch "Martify — Home"): asymmetric hero, shop by interest, Today's
- * Deals, One Day Only, best sellers, new arrivals, featured vendors, brand story
- * and newsletter sign-up.
+ * Home page: colourful hero mosaic (one large banner + small promo cards), coloured category tiles,
+ * Deals of the day with a countdown, shop by interest, best sellers, new arrivals, featured vendors,
+ * brand story and newsletter sign-up. Placeholder banner and card content lives in src/data/homeTheme.js.
  */
 export default function HomePage() {
   usePageTitle('Home');
@@ -68,27 +70,32 @@ export default function HomePage() {
 
   return (
     <main className="flex-1">
-      {/* Hero Banner: Asymmetric Split */}
-      <section className="max-w-7xl mx-auto px-lg sm:px-xl pt-lg sm:pt-2xl pb-2xl sm:pb-3xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-md overflow-hidden bg-primary">
-          <div className="lg:col-span-5 flex flex-col justify-center p-xl sm:p-2xl lg:p-3xl text-on-primary order-1 animate-rise-in">
-            <div className="mb-lg">
-              <Badge tone="promo">{settings.homepage?.announcement || 'Festive edit · Up to 35% off'}</Badge>
-            </div>
-            <h1 className="font-display text-hero-display-mobile sm:text-hero-display text-on-primary text-balance mb-lg">{banner?.title ?? 'Thoughtful goods for everyday living'}</h1>
-            <p className="font-body text-body text-on-primary opacity-90 text-pretty mb-xl sm:mb-2xl max-w-md">
-              {banner?.subtitle ?? 'Studio audio, small-batch stoneware and home essentials from verified South African vendors, delivered home or ready at your nearest Retail Point.'}
-            </p>
-            <div className="flex flex-wrap items-center gap-lg">
-              <Button variant="inverse" to={banner?.ctaUrl ?? '/shop'}>{banner?.ctaLabel ?? 'Shop our picks'}</Button>
-              <Link to="/deals/today" className="font-body text-body-medium text-on-primary underline decoration-dotted underline-offset-4 hover:opacity-80">Browse Today&apos;s Deals</Link>
-            </div>
-          </div>
-          <div className="lg:col-span-7 min-h-[240px] sm:min-h-[360px] lg:min-h-[440px] order-2">
-            <img src={banner?.image ?? '/images/hero_marketplace.jpg'} alt={banner?.title ?? 'Stoneware pitcher, wireless headphones, brass desk lamp and linen on a table'} width="1200" height="800" fetchPriority="high" className="w-full h-full object-cover" />
-          </div>
-        </div>
-      </section>
+      {/* Hero mosaic: one large banner + small coloured promo cards. A banner saved in Website Settings overrides the banner texts. */}
+      <HeroMosaic
+        main={{
+          ...HERO_MAIN,
+          ...(banner ? { title: banner.title ?? HERO_MAIN.title, text: banner.subtitle ?? HERO_MAIN.text, image: banner.image, cta: { label: banner.ctaLabel ?? HERO_MAIN.cta.label, to: banner.ctaUrl ?? HERO_MAIN.cta.to } } : {}),
+          eyebrow: settings.homepage?.announcement || HERO_MAIN.eyebrow,
+        }}
+        cards={HERO_CARDS}
+      />
+
+      {/* Coloured category tiles */}
+      {show.showCategories && (
+        <section className="max-w-7xl mx-auto px-lg sm:px-xl pt-xl sm:pt-2xl">
+          <SectionHeader title="Shop by category" linkTo="/shop" linkLabel="Shop all products" />
+          <CategoryTiles categories={categories.data ?? []} loading={categories.loading} />
+        </section>
+      )}
+
+      {/* Deals of the day: live deals first, then Today's Deals */}
+      {(promos.loading || dealProducts.length > 0 || oneDayProducts.length > 0) && (
+        <DealsBlock
+          products={(oneDayProducts.length ? oneDayProducts : dealProducts).slice(0, 4)}
+          endsAt={oneDayProducts.length ? oneDayEnds : undefined}
+          loading={promos.loading && !promos.data}
+        />
+      )}
 
       {/* Shop by Interest: 4-Column Editorial Grid */}
       <section className="max-w-7xl mx-auto px-lg sm:px-xl py-xl sm:py-2xl">
@@ -97,89 +104,21 @@ export default function HomePage() {
           {categories.loading
             ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="aspect-[4/5]" />)
             : interests.map((c, i) => (
-                <Link key={c.id} to={`/category/${c.id}`} className="group stagger-item flex flex-col bg-surface rounded-md" style={{ '--i': i }}>
-                  <div className="w-full aspect-[4/5] rounded-md overflow-hidden bg-muted mb-md sm:mb-lg">
+                <Link key={c.id} to={`/category/${c.id}`} className={`group stagger-item flex flex-col rounded-xl bg-surface p-sm shadow-card transition-[transform,box-shadow] duration-state-change hover:-translate-y-0.5 hover:shadow-lift ${ACCENT_CLASS[accentFor(c.id, i)]}`} style={{ '--i': i }}>
+                  <div className="w-full aspect-[4/5] rounded-lg overflow-hidden bg-acc-soft mb-md sm:mb-lg">
                     <img src={c.image} alt="" loading="lazy" width="400" height="500" className="img-zoom w-full h-full object-cover" />
                   </div>
-                  <h3 className="font-title text-body-medium sm:text-title-md text-on-surface group-hover:text-primary transition-colors duration-state-change">{c.name}</h3>
-                  <p className="font-body text-body-sm text-logo-slate mt-xs line-clamp-2">{c.tagline}</p>
+                  <h3 className="px-xs font-title text-body-medium sm:text-title-md text-on-surface group-hover:text-primary transition-colors duration-state-change">{c.name}</h3>
+                  <p className="px-xs pb-xs font-body text-body-sm text-logo-slate mt-xs line-clamp-2">{c.tagline}</p>
                 </Link>
               ))}
         </div>
-        {/* All categories as quick pills */}
-        <div className="flex gap-sm overflow-x-auto scrollbar-none mt-xl -mx-lg px-lg sm:mx-0 sm:px-0">
-          {(categories.data ?? []).map((c) => (
-            <Link key={c.id} to={`/category/${c.id}`} className="shrink-0 inline-flex items-center gap-xs rounded-full border border-border px-lg py-xs font-navigation text-navigation text-on-surface hover:border-primary hover:text-primary transition-colors duration-state-change">
-              <Icon name={c.icon} className="text-body text-primary" />
-              {c.name}
-            </Link>
-          ))}
-        </div>
       </section>
-
-      {/* Today's Deals Shelf */}
-      {show.showCategories && (categories.data?.length ?? 0) > 0 && (
-        <section className="max-w-7xl mx-auto px-lg sm:px-xl pb-xl">
-          <SectionHeader title="Shop by category" linkTo="/shop" linkLabel="Shop all products" />
-          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-sm">
-            {categories.data.map((c) => (
-              <li key={c.id}>
-                <Link to={`/category/${c.id}`} className="min-h-[44px] flex items-center gap-sm rounded-md border border-border bg-surface px-md py-sm hover:border-primary transition-colors duration-state-change">
-                  <Icon name={c.icon ?? 'category'} className="text-title-md text-primary shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block font-navigation text-navigation text-on-surface truncate">{c.name}</span>
-                    <span className="block font-label text-label text-logo-slate">{c.productCount} items</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {show.showFeatured && (
         <section className="max-w-7xl mx-auto px-lg sm:px-xl py-xl">
           <SectionHeader title="Featured products" linkTo="/shop" linkLabel="Shop all" />
           <ProductShelf params={{ collection: 'featured', sort: 'featured' }} />
-        </section>
-      )}
-
-      {(promos.loading || dealProducts.length > 0) && (
-        <section className="max-w-7xl mx-auto px-lg sm:px-xl py-2xl sm:py-3xl">
-          <SectionHeader title="Today's Deals" linkTo="/deals/today" linkLabel="View all deals">
-            <Badge tone="promo">Live offers</Badge>
-          </SectionHeader>
-          <ProductGrid products={dealProducts.slice(0, 4)} loading={promos.loading && !promos.data} skeletons={4} />
-        </section>
-      )}
-
-      {/* One Day Only band */}
-      {oneDayProducts.length > 0 && (
-        <section className="w-full bg-secondary text-on-secondary py-2xl sm:py-3xl">
-          <div className="max-w-7xl mx-auto px-lg sm:px-xl">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-lg mb-xl">
-              <div>
-                <Badge tone="promo" className="mb-md">24-hour flash event</Badge>
-                <h2 className="font-display text-hero-display-mobile sm:text-section-display">One Day Only</h2>
-                <p className="font-body text-body opacity-85 mt-xs">Ends when the timer runs out or stock sells out.</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-lg">
-                {oneDayEnds && <CountdownTimer endsAt={oneDayEnds} tone="dark" />}
-                <Button variant="inverse" to="/deals/one-day-only" iconRight="arrow_forward">Shop flash deals</Button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-md sm:gap-xl">
-              {oneDayProducts.slice(0, 4).map((p, i) => (
-                <Link key={p.id} to={`/product/${p.id}`} className="group stagger-item flex gap-md items-center rounded-md bg-on-secondary/10 hover:bg-on-secondary/15 p-md transition-colors duration-state-change" style={{ '--i': i }}>
-                  <img src={p.images?.[0] ?? p.image} alt="" loading="lazy" className="w-16 h-16 rounded object-cover shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block font-body text-body-sm line-clamp-2">{p.name}</span>
-                    <span className="block font-title text-body-medium tabular-nums mt-xs">R{p.price.toLocaleString('en-ZA')}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
         </section>
       )}
 
@@ -212,7 +151,7 @@ export default function HomePage() {
         <div className="flex gap-md sm:gap-xl overflow-x-auto scrollbar-none -mx-lg px-lg sm:mx-0 sm:px-0 snap-x">
           {(vendors.data ?? []).map((v, i) => (
             <Link key={v.id} to={`/vendors/${v.id}`} className="group stagger-item snap-start shrink-0 w-[240px] sm:w-[260px] rounded-md border border-border overflow-hidden hover:border-primary transition-colors duration-state-change" style={{ '--i': i }}>
-              <div className="h-28 bg-muted overflow-hidden">
+              <div className="h-28 bg-grad-soft overflow-hidden">
                 <img src={v.cover} alt="" loading="lazy" className="img-zoom w-full h-full object-cover" />
               </div>
               <div className="p-lg">
@@ -226,7 +165,7 @@ export default function HomePage() {
       </section>
 
       {/* Full-Bleed Muted Ice-Blue Brand Story Section */}
-      <section className="w-full bg-muted text-on-muted py-section">
+      <section className="w-full bg-grad-soft text-on-muted py-section">
         <div className="max-w-7xl mx-auto px-lg sm:px-xl">
           <div className="text-center max-w-2xl mx-auto mb-2xl sm:mb-3xl">
             <h2 className="font-display text-hero-display-mobile sm:text-section-display text-on-muted mb-md">Built for vendors, shoppers and local Retail Points</h2>
@@ -237,9 +176,11 @@ export default function HomePage() {
               { icon: 'verified_user', title: 'Verified vendors', text: 'Every seller is approved by Martify before they can list, so you can compare products with confidence.' },
               { icon: 'storefront', title: 'Home delivery or Retail Point', text: 'Choose delivery to your door or collect at a nearby Martify Retail Point with a one-time PIN.' },
               { icon: 'package_2', title: 'Track orders without logging in', text: 'Follow every parcel from the vendor or warehouse to you with your order number and email.' },
-            ].map((f) => (
-              <div key={f.title} className="text-center px-lg">
-                <Icon name={f.icon} className="text-section-display text-primary mb-md" />
+            ].map((f, i) => (
+              <div key={f.title} className={`text-center px-lg py-xl rounded-xl bg-surface shadow-card ${ACCENT_CLASS[['teal', 'orange', 'purple'][i]]}`}>
+                <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-acc-soft text-acc-deep mb-md">
+                  <Icon name={f.icon} className="text-hero-display-mobile" />
+                </span>
                 <h3 className="font-title text-title-md text-on-muted mb-sm">{f.title}</h3>
                 <p className="font-body text-body-sm text-logo-slate text-pretty">{f.text}</p>
               </div>

@@ -1,38 +1,60 @@
 /**
  * Martify Tailwind theme.
- * Tokens are copied from the Stitch design system ("Martify — Design System")
- * and DESIGN.md in the repo root. Do not add ad-hoc colours here: extend
- * DESIGN.md first so design and code stay in step.
+ * Colour tokens come from the CSS variables in src/styles/index.css (documented in DESIGN.md, "Colourful theme").
+ * Do not add ad-hoc colours here: add a token to index.css and DESIGN.md first so design and code stay in step.
  *
  * @type {import('tailwindcss').Config}
  */
 import forms from '@tailwindcss/forms';
 import containerQueries from '@tailwindcss/container-queries';
 
+const rgbVar = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+/** Accent colours for tiles, promo cards and categories (values live in src/styles/index.css). */
+const ACCENTS = ['orange', 'pink', 'purple', 'teal', 'yellow', 'green', 'sky', 'rose'];
+
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      // Every colour reads a CSS variable defined in src/styles/index.css (:root), so the whole palette is changed in ONE place.
+      // The variables hold "R G B" channels, which keeps opacity utilities such as bg-primary/10 working.
       colors: {
-        primary: '#001E8C',
-        'on-primary': '#FFFFFF',
-        secondary: '#0B132B',
-        'on-secondary': '#FFFFFF',
-        tertiary: '#DF060A',
-        'on-tertiary': '#FFFFFF',
-        neutral: '#FFFFFF',
-        surface: '#FFFFFF',
-        'on-surface': '#0B132B',
-        error: '#B91C1C',
-        'on-error': '#FFFFFF',
-        border: '#E5E7EB',
-        muted: '#E8ECF7',
-        'on-muted': '#0B132B',
-        'logo-royal': '#001E8C',
-        'logo-crimson': '#DF060A',
-        'logo-slate': '#4B5563',
-        // Functional status colour (not in Stitch tokens; used sparingly for "success" states).
-        success: '#047857',
+        ...Object.fromEntries(
+          [
+            'primary', 'on-primary', 'secondary', 'on-secondary', 'tertiary', 'on-tertiary', 'neutral', 'surface', 'on-surface',
+            'error', 'on-error', 'border', 'muted', 'on-muted', 'logo-royal', 'logo-crimson', 'logo-slate',
+            'success', 'warning', 'warning-soft', 'info', 'info-soft', 'danger-soft', 'success-soft',
+            'page', 'deal', 'deal-soft', 'deal-ink',
+          ].map((n) => [n, rgbVar(n)]),
+        ),
+        // The current accent (set by a .mf-accent-<name> class): vivid fill, deep (white text passes AA) and soft tint.
+        acc: rgbVar('acc'),
+        'acc-deep': rgbVar('acc-deep'),
+        'acc-soft': rgbVar('acc-soft'),
+        // Named accents, for places that always use one colour.
+        ...Object.fromEntries(
+          ACCENTS.flatMap((a) => [
+            [`acc-${a}`, rgbVar(`acc-${a}`)],
+            [`acc-${a}-deep`, rgbVar(`acc-${a}-deep`)],
+            [`acc-${a}-soft`, rgbVar(`acc-${a}-soft`)],
+          ]),
+        ),
+      },
+      backgroundImage: {
+        'grad-hero': 'var(--grad-hero)',
+        'grad-brand': 'var(--grad-brand)',
+        'grad-strip': 'var(--grad-strip)',
+        'grad-deal': 'var(--grad-deal)',
+        'grad-soft': 'var(--grad-soft)',
+        'grad-promo-1': 'var(--grad-promo-1)',
+        'grad-promo-2': 'var(--grad-promo-2)',
+        'grad-promo-3': 'var(--grad-promo-3)',
+        'grad-promo-4': 'var(--grad-promo-4)',
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        lift: 'var(--shadow-lift)',
+        soft: 'var(--shadow-soft)',
       },
       borderRadius: {
         sm: '4px',

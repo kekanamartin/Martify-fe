@@ -25,12 +25,12 @@ function ProductCard({ product, index = 0, priority = false }) {
   const saved = isSaved(product.id);
   const compared = isCompared(product.id);
   const soldOut = product.stock === 0;
-  const badge = off ? { tone: 'promo', text: `-${off}%` } : product.collections.includes('best-seller') ? { tone: 'muted', text: 'Best Seller' } : product.collections.includes('new') ? { tone: 'info', text: 'New' } : null;
+  const badge = off ? { tone: 'promo', text: `-${off}%` } : product.collections.includes('best-seller') ? { tone: 'best', text: 'Best Seller' } : product.collections.includes('new') ? { tone: 'new', text: 'New' } : null;
 
   return (
-    <article className="group stagger-item relative flex flex-col justify-between bg-surface border border-border rounded-md p-md sm:p-lg transition-colors duration-state-change hover:border-primary" style={{ '--i': index % 12 }}>
+    <article className="group stagger-item relative flex flex-col justify-between bg-surface border border-border rounded-lg p-md sm:p-lg shadow-card transition-[box-shadow,transform,border-color] duration-state-change hover:border-primary/40 hover:shadow-lift hover:-translate-y-0.5" style={{ '--i': index % 12 }}>
       <div>
-        <div className="relative w-full aspect-square rounded-md overflow-hidden bg-muted mb-md">
+        <div className="relative w-full aspect-square rounded-md overflow-hidden bg-page mb-md">
           <Link to={`/product/${product.id}`} tabIndex={-1} aria-hidden="true">
             <img
               src={product.images[0]}
@@ -86,7 +86,7 @@ function ProductCard({ product, index = 0, priority = false }) {
           type="button"
           disabled={soldOut}
           onClick={() => addItem(product.id)}
-          className="press inline-flex items-center justify-center gap-xs rounded-xl bg-primary text-on-primary px-lg py-xs font-body text-body-sm hover:bg-secondary disabled:bg-muted disabled:text-logo-slate disabled:cursor-not-allowed"
+          className="press inline-flex items-center justify-center gap-xs rounded-xl bg-tertiary text-on-tertiary px-lg py-xs font-body text-body-sm hover:bg-secondary disabled:bg-muted disabled:text-logo-slate disabled:cursor-not-allowed"
         >
           {soldOut ? 'Sold out' : 'Add to cart'}
         </button>

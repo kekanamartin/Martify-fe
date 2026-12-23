@@ -10,15 +10,98 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ───────────────────────────── DESIGN TOKENS (change the palette HERE, nowhere else) ─────────────────────────────
+ * Colours are "R G B" channels so Tailwind opacity utilities work (bg-primary/10). See DESIGN.md "Colourful theme".
+ * Brand: primary (cobalt) and tertiary (crimson) stay the Martify logo colours. Accents are added AROUND them. */
 :root {
-  --mf-primary: #001e8c;
-  --mf-secondary: #0b132b;
-  --mf-tertiary: #df060a;
-  --mf-surface: #ffffff;
-  --mf-muted: #e8ecf7;
-  --mf-border: #e5e7eb;
-  --mf-slate: #4b5563;
-  --mf-error: #b91c1c;
+  /* Brand and text */
+  --c-primary: 0 30 140;           /* #001E8C  royal cobalt: buttons, links, navigation bar */
+  --c-on-primary: 255 255 255;
+  --c-secondary: 11 19 43;         /* #0B132B  midnight navy: headings, footer */
+  --c-on-secondary: 255 255 255;
+  --c-tertiary: 223 6 10;          /* #DF060A  crimson: sale badges, "Add to cart", promo pills */
+  --c-on-tertiary: 255 255 255;
+  --c-logo-royal: 0 30 140;
+  --c-logo-crimson: 223 6 10;
+  --c-logo-slate: 75 85 99;        /* #4B5563  secondary text (7.5:1 on white) */
+  /* Surfaces */
+  --c-neutral: 255 255 255;
+  --c-surface: 255 255 255;        /* cards and inputs stay white so products stand out */
+  --c-on-surface: 11 19 43;
+  --c-page: 244 246 253;           /* #F4F6FD  soft page background behind the white cards */
+  --c-muted: 232 236 247;          /* #E8ECF7  ice blue: hovers, quiet panels */
+  --c-on-muted: 11 19 43;
+  --c-border: 229 231 235;
+  /* Status */
+  --c-success: 4 120 87;           /* #047857 */
+  --c-success-soft: 231 245 238;
+  --c-warning: 180 83 9;           /* #B45309 (5.0:1 on white) */
+  --c-warning-soft: 254 243 199;
+  --c-error: 185 28 28;            /* #B91C1C */
+  --c-on-error: 255 255 255;
+  --c-danger-soft: 253 236 236;
+  --c-info: 3 105 161;             /* #0369A1 */
+  --c-info-soft: 224 242 254;
+  /* Deals of the day: warm yellow with dark brown text */
+  --c-deal: 255 214 102;           /* #FFD666 */
+  --c-deal-soft: 255 244 204;      /* #FFF4CC */
+  --c-deal-ink: 60 35 0;           /* #3C2300 */
+  /* Accent orange: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-orange: 251 146 60;
+  --c-acc-orange-deep: 194 65 12;
+  --c-acc-orange-soft: 255 237 213;
+  /* Accent pink: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-pink: 244 114 182;
+  --c-acc-pink-deep: 190 24 93;
+  --c-acc-pink-soft: 252 231 243;
+  /* Accent purple: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-purple: 167 139 250;
+  --c-acc-purple-deep: 109 40 217;
+  --c-acc-purple-soft: 237 233 254;
+  /* Accent teal: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-teal: 45 212 191;
+  --c-acc-teal-deep: 15 118 110;
+  --c-acc-teal-soft: 204 251 241;
+  /* Accent yellow: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-yellow: 250 204 21;
+  --c-acc-yellow-deep: 161 98 7;
+  --c-acc-yellow-soft: 254 249 195;
+  /* Accent green: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-green: 74 222 128;
+  --c-acc-green-deep: 21 128 61;
+  --c-acc-green-soft: 220 252 231;
+  /* Accent sky: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-sky: 56 189 248;
+  --c-acc-sky-deep: 3 105 161;
+  --c-acc-sky-soft: 224 242 254;
+  /* Accent rose: vivid fill (use dark text on it), deep (white text passes AA), soft tint (dark text) */
+  --c-acc-rose: 251 113 133;
+  --c-acc-rose-deep: 190 18 60;
+  --c-acc-rose-soft: 255 228 230;
+  /* Gradients (banners, promo cards, navigation strip) */
+  --grad-hero: linear-gradient(120deg, #001e8c 0%, #2b2fbf 55%, #6d28d9 100%);
+  --grad-brand: linear-gradient(90deg, #df060a 0%, #6d28d9 50%, #001e8c 100%);
+  --grad-strip: linear-gradient(90deg, #001e8c 0%, #4c1d95 50%, #be185d 100%);
+  --grad-deal: linear-gradient(135deg, #fff4cc 0%, #ffe08a 55%, #ffc65c 100%);
+  --grad-soft: linear-gradient(120deg, #eaf0ff 0%, #f3e8ff 55%, #ffeaf2 100%);
+  --grad-promo-1: linear-gradient(135deg, #fdba74 0%, #fb923c 100%);
+  --grad-promo-2: linear-gradient(135deg, #f9a8d4 0%, #f472b6 100%);
+  --grad-promo-3: linear-gradient(135deg, #5eead4 0%, #2dd4bf 100%);
+  --grad-promo-4: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 100%);
+  /* Shadows: soft, never heavy */
+  --shadow-soft: 0 1px 2px rgb(11 19 43 / 0.05), 0 2px 8px rgb(11 19 43 / 0.05);
+  --shadow-card: 0 1px 3px rgb(11 19 43 / 0.06), 0 6px 16px rgb(0 30 140 / 0.07);
+  --shadow-lift: 0 4px 10px rgb(11 19 43 / 0.08), 0 14px 30px rgb(0 30 140 / 0.14);
+
+  /* Older variable names, kept so existing code keeps working */
+  --mf-primary: rgb(var(--c-primary));
+  --mf-secondary: rgb(var(--c-secondary));
+  --mf-tertiary: rgb(var(--c-tertiary));
+  --mf-surface: rgb(var(--c-surface));
+  --mf-muted: rgb(var(--c-muted));
+  --mf-border: rgb(var(--c-border));
+  --mf-slate: rgb(var(--c-logo-slate));
+  --mf-error: rgb(var(--c-error));
 
   --mf-ease-state: ease-out;
   --mf-ease-enter: cubic-bezier(0.2, 0, 0, 1);
@@ -43,7 +126,7 @@
   }
 
   body {
-    @apply bg-surface text-on-surface font-body antialiased;
+    @apply bg-page text-on-surface font-body antialiased;
     text-rendering: optimizeLegibility;
   }
 
@@ -108,6 +191,16 @@
 }
 
 @layer components {
+  /* Sets the "current accent" for bg-acc, bg-acc-soft, text-acc-deep... on an element and everything inside it. */
+  .mf-accent-orange { --c-acc: var(--c-acc-orange); --c-acc-deep: var(--c-acc-orange-deep); --c-acc-soft: var(--c-acc-orange-soft); }
+  .mf-accent-pink { --c-acc: var(--c-acc-pink); --c-acc-deep: var(--c-acc-pink-deep); --c-acc-soft: var(--c-acc-pink-soft); }
+  .mf-accent-purple { --c-acc: var(--c-acc-purple); --c-acc-deep: var(--c-acc-purple-deep); --c-acc-soft: var(--c-acc-purple-soft); }
+  .mf-accent-teal { --c-acc: var(--c-acc-teal); --c-acc-deep: var(--c-acc-teal-deep); --c-acc-soft: var(--c-acc-teal-soft); }
+  .mf-accent-yellow { --c-acc: var(--c-acc-yellow); --c-acc-deep: var(--c-acc-yellow-deep); --c-acc-soft: var(--c-acc-yellow-soft); }
+  .mf-accent-green { --c-acc: var(--c-acc-green); --c-acc-deep: var(--c-acc-green-deep); --c-acc-soft: var(--c-acc-green-soft); }
+  .mf-accent-sky { --c-acc: var(--c-acc-sky); --c-acc-deep: var(--c-acc-sky-deep); --c-acc-soft: var(--c-acc-sky-soft); }
+  .mf-accent-rose { --c-acc: var(--c-acc-rose); --c-acc-deep: var(--c-acc-rose-deep); --c-acc-soft: var(--c-acc-rose-soft); }
+
   .mf-container {
     @apply max-w-7xl mx-auto px-lg sm:px-xl;
   }
@@ -122,6 +215,16 @@
 
   .mf-input {
     @apply w-full rounded-xl border border-border bg-surface px-lg py-sm font-body text-body text-on-surface placeholder:text-logo-slate transition-colors duration-state-change focus:border-primary focus:ring-0;
+  }
+}
+
+/*
+ * Cards: any white bordered box (div, section, article, aside, li, details) gets the soft shadow, so cards look the same on
+ * every storefront, vendor and admin page without touching each one. Inputs and buttons are not affected.
+ */
+@layer components {
+  :is(div, section, article, aside, li, details).bg-surface.border:is(.rounded-md, .rounded-lg, .rounded-xl) {
+    box-shadow: var(--shadow-soft);
   }
 }
 
