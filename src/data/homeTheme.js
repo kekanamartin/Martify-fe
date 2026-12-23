@@ -69,3 +69,86 @@ export function endOfTodayISO(now = new Date()) {
   const end = Date.UTC(sa.getUTCFullYear(), sa.getUTCMonth(), sa.getUTCDate() + 1) - 2 * 3_600_000;
   return new Date(end).toISOString();
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * HOME PAGE BANNER SLIDER  (PLACEHOLDER CONTENT: replace the texts, links, images and colours below)
+ * Everything the slider and the three promo cards under it show comes from HERO_SLIDES and PROMO_BANNERS.
+ * Nothing here is final artwork or a final offer.
+ *
+ * Slide fields:
+ *   label   small tag above the headline (e.g. "Mega Sale")
+ *   title   large headline          text   one short line
+ *   cta     { label, to }  button, link to an existing page (/shop, /deals/today, /new-arrivals, /retail-points ...)
+ *   badge   optional round sticker on the visual side (e.g. "Up to 35% off")
+ *   image   optional photo from /public/images (no external images). Without it, the icon below is shown on a coloured shape.
+ *   icon    Material Symbols name used when there is no image
+ *   bg      gradient class (bg-grad-hero, bg-grad-deal, bg-grad-promo-1..4, bg-grad-brand)
+ *   tone    'dark'  = white text (use on bg-grad-hero / bg-grad-brand), 'light' = dark text (use on the yellow, orange, pink, teal, purple gradients)
+ *   accent  accent name for the label chip and sticker (orange, pink, purple, teal, yellow, green, sky, rose)
+ * A banner saved in Admin > Website Settings still overrides the texts and link of slide 1.
+ * ---------------------------------------------------------------------------------------------- */
+export const SLIDER_SETTINGS = {
+  intervalMs: 6000, // time between slides; autoplay is also off when the visitor prefers reduced motion
+  ariaLabel: 'Featured offers',
+};
+
+export const HERO_SLIDES = [
+  {
+    id: 'mega-sale',
+    label: 'Mega Sale',
+    title: 'Electronics sale, up to 35% off',
+    text: 'Headphones, speakers and desk tech from verified vendors.',
+    cta: { label: 'Shop the sale', to: '/shop' },
+    badge: 'Up to 35% off',
+    image: '/images/deal_headphones.jpg',
+    icon: 'headphones',
+    bg: 'bg-grad-hero',
+    tone: 'dark',
+    accent: 'yellow',
+  },
+  {
+    id: 'one-day',
+    label: 'One Day Only',
+    title: 'Fresh deals every day',
+    text: 'New prices each morning. When the timer ends, so do the deals.',
+    cta: { label: "See today's deals", to: '/deals/today' },
+    badge: 'Ends tonight',
+    image: '/images/deal_ceramic_set.jpg',
+    icon: 'bolt',
+    bg: 'bg-grad-deal',
+    tone: 'light',
+    accent: 'orange',
+  },
+  {
+    id: 'new-arrivals',
+    label: 'New arrivals',
+    title: 'Just landed from our vendors',
+    text: 'Be the first to shop the newest home and living picks.',
+    cta: { label: 'See what is new', to: '/new-arrivals' },
+    badge: 'New in',
+    image: '/images/deal_linen_throw.jpg',
+    icon: 'new_releases',
+    bg: 'bg-grad-promo-4',
+    tone: 'light',
+    accent: 'purple',
+  },
+  {
+    id: 'retail-points',
+    label: 'Retail Points',
+    title: 'Collect near you, no waiting',
+    text: 'Pick up parcels up to 20 kg at a Martify Retail Point.',
+    cta: { label: 'Find a Retail Point', to: '/retail-points' },
+    badge: 'Free collection',
+    icon: 'storefront',
+    bg: 'bg-grad-promo-3',
+    tone: 'light',
+    accent: 'teal',
+  },
+];
+
+/** Three promo cards under the slider (PLACEHOLDER). Same fields as HERO_CARDS: title, text, to, accent, icon. */
+export const PROMO_BANNERS = [
+  { id: 'home', title: 'Home and Kitchen', text: 'Fresh looks for every room', to: '/category/home-and-kitchen', accent: 'orange', icon: 'chair', tag: 'Up to 30% off' },
+  { id: 'tech', title: 'Electronics', text: 'Headphones, speakers, desk tech', to: '/category/electronics', accent: 'pink', icon: 'headphones', tag: 'Hot picks' },
+  { id: 'best', title: 'Best sellers', text: 'What South Africa is buying', to: '/best-sellers', accent: 'yellow', icon: 'workspace_premium', tag: 'Top 50' },
+];

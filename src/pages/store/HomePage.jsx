@@ -7,10 +7,11 @@ import Icon from '../../components/ui/Icon';
 import SectionHeader from '../../components/ui/SectionHeader';
 import Skeleton from '../../components/ui/Skeleton';
 import ProductGrid from '../../components/ecommerce/ProductGrid';
-import HeroMosaic from '../../components/home/HeroMosaic';
+import HeroSlider from '../../components/home/HeroSlider';
+import PromoRow from '../../components/home/PromoRow';
 import CategoryTiles from '../../components/home/CategoryTiles';
 import DealsBlock from '../../components/home/DealsBlock';
-import { ACCENT_CLASS, HERO_CARDS, HERO_MAIN, accentFor } from '../../data/homeTheme';
+import { ACCENT_CLASS, HERO_SLIDES, PROMO_BANNERS, SLIDER_SETTINGS, accentFor } from '../../data/homeTheme';
 import { getCategories, getProducts, getVendors, subscribeNewsletter } from '../../services/apiStubs';
 import { promotionProducts, shopApi } from '../../services/shopApi';
 import { featuredInterests } from '../../data/mockCategories';
@@ -47,6 +48,7 @@ export default function HomePage() {
   const interests = (categories.data ?? []).filter((c) => featuredInterests.includes(c.id));
   // Banner and section switches come from Admin → Website Settings.
   const banner = (settings.banners ?? []).find((b) => b.active !== false);
+  const slides = HERO_SLIDES.map((sl, i) => (i === 0 && banner ? { ...sl, title: banner.title ?? sl.title, text: banner.subtitle ?? sl.text, label: settings.homepage?.announcement || sl.label, cta: { label: banner.ctaLabel ?? sl.cta.label, to: banner.ctaUrl ?? sl.cta.to }, ...(banner.image ? { image: banner.image } : {}) } : sl));
   const show = { showCategories: true, showFeatured: true, showNewArrivals: true, showBestSellers: true, showFeaturedVendors: true, showNewsletter: true, ...settings.homepage };
 
   const subscribe = async (e) => {
@@ -70,15 +72,16 @@ export default function HomePage() {
 
   return (
     <main className="flex-1">
-      {/* Hero mosaic: one large banner + small coloured promo cards. A banner saved in Website Settings overrides the banner texts. */}
-      <HeroMosaic
-        main={{
-          ...HERO_MAIN,
-          ...(banner ? { title: banner.title ?? HERO_MAIN.title, text: banner.subtitle ?? HERO_MAIN.text, image: banner.image, cta: { label: banner.ctaLabel ?? HERO_MAIN.cta.label, to: banner.ctaUrl ?? HERO_MAIN.cta.to } } : {}),
-          eyebrow: settings.homepage?.announcement || HERO_MAIN.eyebrow,
-        }}
-        cards={HERO_CARDS}
-      />
+      <h1 className="sr-only">Martify Online Store: shop South Africa's independent sellers</h1>
+      {/* Banner slider + three promo cards. Content (placeholder) lives in src/data/homeTheme.js; a banner saved in Website Settings overrides slide 1. */}
+      <div className="max-w-7xl mx-auto px-lg sm:px-xl pt-lg sm:pt-xl space-y-md sm:space-y-lg">
+        <HeroSlider
+          slides={slides}
+          intervalMs={SLIDER_SETTINGS.intervalMs}
+          ariaLabel={SLIDER_SETTINGS.ariaLabel}
+        />
+        <PromoRow items={PROMO_BANNERS} />
+      </div>
 
       {/* Coloured category tiles */}
       {show.showCategories && (
